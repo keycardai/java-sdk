@@ -58,12 +58,19 @@ class ChangelogSubjectTests(unittest.TestCase):
                     "https://example.com/migrate\n"
                     "port: 8080\n\n"
                     "This continuation must not render.\n"
-                    "BREAKING-CHANGE(): use the new default (see guide).\n"
+                    "BREAKING-CHANGE(): use the new default (see guide).\n\n"
                     "Co-authored-by: Test <test@example.com>",
                 )
                 run(
                     "git", "commit", "--quiet", "--allow-empty", "-m",
-                    f"{breaking}\n\nBREAKING CHANGE(): migrate the client.",
+                    f"{breaking}\n\nBREAKING CHANGE(): migrate the client.\n"
+                    "BREAKING CHANGE(keycardai-oauth): Client and AsyncClient reject credential=\n"
+                    "together with auth=, and a configured credential now authenticates client\n"
+                    "credentials, code exchange, refresh and impersonation.\n\n"
+                    "Do not include text outside a footer paragraph.\n"
+                    "BREAKING CHANGE: update the adapter.\n"
+                    "-----\n"
+                    "Do not include text after the separator.",
                 )
                 run("git", "commit", "--quiet", "--allow-empty", "-m", regular)
                 run(
@@ -85,6 +92,12 @@ class ChangelogSubjectTests(unittest.TestCase):
                         f"- {breaking}",
                         "",
                         "  migrate the client.",
+                        "",
+                        "  Client and AsyncClient reject credential=",
+                        "  together with auth=, and a configured credential now authenticates client",
+                        "  credentials, code exchange, refresh and impersonation.",
+                        "",
+                        "  update the adapter.",
                         f"- {fix}",
                         "",
                         "  the old default is gone",
