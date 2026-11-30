@@ -14,7 +14,8 @@ bump_message = "bump: java-sdk $current_version → $new_version"
 major_version_zero = true
 
 [tool.commitizen.customize]
-commit_parser = '\A(?:(?=[a-z]+(?:\((?P<scope>[^()\r\n]+)\))?(?P<breaking>!)?:))?(?P<message>[^\r\n]+)(?:\r?\n\r?\n(?P<body>[\s\S]+))?'
+# The breaking group mirrors the bump pattern and MAJOR rules below.
+commit_parser = '\A(?:(?=(?:[^\n]*\n)*(?P<breaking>(?:BREAKING[\- ]CHANGE(\([^)]*\))?!?:|(?:feat|fix|refactor|perf|build|revert)(\([^)]*\))?!:))))?(?:(?=[a-z]+(?:\((?P<scope>[^)]*)\))?!?:))?(?P<message>[^\r\n]+)(?:\r?\n\r?\n(?P<body>[\s\S]+))?'
 # Any scope, or none: every module releases together, so the scope only documents
 # what changed. docs/chore/style/test/ci are deliberately absent: they change
 # nothing a consumer downloads, so they must not cut a release. build stays in,
