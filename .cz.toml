@@ -1,5 +1,6 @@
 [tool.commitizen]
 name = "cz_customize"
+template = "scripts/changelog.md.j2"
 # One lockstep version for every module. cz owns this and gradle.properties; never
 # hand-edit either (scripts/changelog.py check-drift fails CI on a mismatch).
 version = "0.10.0"
@@ -13,6 +14,8 @@ bump_message = "bump: java-sdk $current_version → $new_version"
 major_version_zero = true
 
 [tool.commitizen.customize]
+# The breaking group mirrors the bump pattern and MAJOR rules below.
+commit_parser = '\A(?:(?=(?:[^\n]*\n)*(?P<breaking>(?:BREAKING[\- ]CHANGE(\([^)]*\))?!?:|(?:feat|fix|refactor|perf|build|revert)(\([^)]*\))?!:))))?(?:(?=[a-z]+(?:\((?P<scope>[^)]*)\))?!?:))?(?P<message>[^\r\n]+)(?:\r?\n\r?\n(?P<body>[\s\S]+))?'
 # Any scope, or none: every module releases together, so the scope only documents
 # what changed. docs/chore/style/test/ci are deliberately absent: they change
 # nothing a consumer downloads, so they must not cut a release. build stays in,
