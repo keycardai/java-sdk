@@ -50,7 +50,31 @@ public record TokenResponse(
     }
 
     /**
-     * Never prints the access, refresh or ID token.
+     * The user ID returned for Basic placement, without placement validation.
+     * @return the wire value, or {@code null}
+     */
+    public @Nullable Object userId() {
+        return raw.get("user_id");
+    }
+
+    /**
+     * The username returned for password placement, without placement validation.
+     * @return the wire value, or {@code null}
+     */
+    public @Nullable Object username() {
+        return raw.get("username");
+    }
+
+    /**
+     * The method returned for Keycard placement, without placement validation.
+     * @return the wire value, or {@code null}
+     */
+    public @Nullable Object method() {
+        return raw.get("method");
+    }
+
+    /**
+     * Never prints the access, refresh or ID token or the credential metadata.
      *
      * @return the response without its tokens
      */
