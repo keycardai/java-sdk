@@ -118,9 +118,11 @@ class CredentialPlacementConformanceTest {
     @DisplayName("row 5: places the prescribed credential")
     void row5() {
         assertThat(placeCredential(token("Basic", "pw", Map.of("user_id", "svc"))))
-                .containsExactly(new Field("header", "Authorization", "Basic c3ZjOnB3"));
+                .containsExactly(new Field(
+                        "header", "Authorization", "Basic " + ClientSecretConformanceTest.basic("svc", "pw")));
         assertThat(placeCredential(token("Basic", "p", Map.of("user_id", "é"))))
-                .containsExactly(new Field("header", "Authorization", "Basic w6k6cA=="));
+                .containsExactly(
+                        new Field("header", "Authorization", "Basic " + ClientSecretConformanceTest.basic("é", "p")));
     }
 
     @Test
@@ -827,6 +829,6 @@ class CredentialPlacementConformanceTest {
     void echoBearerAndBasic() {
         assertThat(echo(Map.of("token_type", "Bearer")).header("Authorization")).isEqualTo("Bearer opaque-secret");
         assertThat(echo(Map.of("token_type", "Basic", "user_id", "s")).header("Authorization"))
-                .isEqualTo("Basic czpvcGFxdWUtc2VjcmV0");
+                .isEqualTo("Basic " + ClientSecretConformanceTest.basic("s", "opaque-secret"));
     }
 }
