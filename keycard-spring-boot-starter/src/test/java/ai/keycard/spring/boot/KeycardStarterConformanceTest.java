@@ -15,6 +15,7 @@ import ai.keycard.oauth.JwtSigner;
 import ai.keycard.oauth.SigningKey;
 import ai.keycard.oauth.TokenVerifier;
 import ai.keycard.oauth.TransportResponse;
+import ai.keycard.oauth.testing.BasicAuth;
 import ai.keycard.oauth.testing.IntrospectionStub;
 import ai.keycard.oauth.testing.StubZone;
 import ai.keycard.oauth.testing.StubZone.StubResponse;
@@ -74,7 +75,7 @@ class KeycardStarterConformanceTest {
             assertThat(result.getResponse().getStatus()).isEqualTo(200);
             assertThat(body(result)).startsWith("user-1 ").contains("SCOPE_read");
             assertThat(zone.requests(PATH)).singleElement().satisfies(call -> {
-                assertThat(call.header("Authorization")).isEqualTo("Basic b3duZXI6c2VjcmV0");
+                assertThat(call.header("Authorization")).isEqualTo(BasicAuth.header("owner", "secret"));
                 assertThat(call.formParams().get("token")).containsExactly(token);
             });
         });
@@ -272,7 +273,7 @@ class KeycardStarterConformanceTest {
     @DisplayName("P8: another scheme on a protected path is 401 invalid_token, as the servlet filter answers")
     void otherSchemeIsInvalidToken() throws Exception {
         withApp(DefaultChain.class, (zone, mvc) -> {
-            MvcResult basic = mvc.perform(get("/me").header("Authorization", "Basic dTpw"))
+            MvcResult basic = mvc.perform(get("/me").header("Authorization", BasicAuth.header("u", "p")))
                     .andReturn();
             assertThat(basic.getResponse().getStatus()).isEqualTo(401);
             assertThat(basic.getResponse().getHeader("WWW-Authenticate"))
@@ -315,7 +316,7 @@ class KeycardStarterConformanceTest {
     @DisplayName("the configurer leaves an application chain's CSRF on: a POST without a CSRF token is 403")
     void applicationChainKeepsCsrf() throws Exception {
         withApp(ScopedChain.class, (zone, mvc) -> {
-            MvcResult basic = mvc.perform(post("/echo").header("Authorization", "Basic dTpw"))
+            MvcResult basic = mvc.perform(post("/echo").header("Authorization", BasicAuth.header("u", "p")))
                     .andReturn();
             assertThat(basic.getResponse().getStatus()).isEqualTo(403);
             assertThat(basic.getResponse().getHeader("WWW-Authenticate")).doesNotContain("invalid_token");

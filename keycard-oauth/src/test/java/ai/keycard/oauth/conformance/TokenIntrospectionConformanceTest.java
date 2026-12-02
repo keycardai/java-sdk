@@ -23,6 +23,7 @@ import ai.keycard.oauth.TokenTypes;
 import ai.keycard.oauth.TransportRequest;
 import ai.keycard.oauth.WebIdentity;
 import ai.keycard.oauth.WorkloadIdentity;
+import ai.keycard.oauth.testing.BasicAuth;
 import ai.keycard.oauth.testing.StubZone;
 import ai.keycard.oauth.testing.StubZone.RecordedRequest;
 import ai.keycard.oauth.testing.StubZone.StubResponse;
@@ -83,7 +84,7 @@ class TokenIntrospectionConformanceTest {
             assertThat(request.method()).isEqualTo("POST");
             assertThat(request.header("Content-Type")).isEqualTo("application/x-www-form-urlencoded");
             assertThat(request.header("Accept")).isEqualTo("application/json");
-            assertThat(request.header("Authorization")).isEqualTo("Basic Y2xpZW50JTNBaWQ6dGVzdCUyQnNlY3JldA==");
+            assertThat(request.header("Authorization")).isEqualTo(BasicAuth.header("client%3Aid", "test%2Bsecret"));
             assertThat(request.formParams()).containsExactlyInAnyOrderEntriesOf(Map.of("token", List.of(token)));
             assertThat(zone.requests())
                     .extracting(RecordedRequest::path)

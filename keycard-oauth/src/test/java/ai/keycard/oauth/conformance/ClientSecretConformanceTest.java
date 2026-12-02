@@ -10,10 +10,9 @@ import ai.keycard.oauth.ConfigurationException;
 import ai.keycard.oauth.TokenExchangeContext;
 import ai.keycard.oauth.TokenExchangeRequest;
 import ai.keycard.oauth.TokenTypes;
+import ai.keycard.oauth.testing.BasicAuth;
 import ai.keycard.oauth.testing.StubZone;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -154,6 +153,6 @@ class ClientSecretConformanceTest {
 
     /** The expected header value for ids and secrets made only of unreserved characters. */
     static String basic(String id, String secret) {
-        return Base64.getEncoder().encodeToString((id + ":" + secret).getBytes(StandardCharsets.UTF_8));
+        return BasicAuth.credentials(id, secret);
     }
 }

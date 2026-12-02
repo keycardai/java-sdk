@@ -9,6 +9,7 @@ import ai.keycard.oauth.ConfigurationException;
 import ai.keycard.oauth.KeycardException;
 import ai.keycard.oauth.OAuthErrorException;
 import ai.keycard.oauth.TokenTypes;
+import ai.keycard.oauth.testing.BasicAuth;
 import ai.keycard.oauth.testing.StubZone;
 import ai.keycard.oauth.testing.StubZone.RecordedRequest;
 import ai.keycard.oauth.testing.StubZone.StubResponse;
@@ -283,7 +284,7 @@ class GrantDecoratorConformanceTest {
     }
 
     private static String basic(String id, String secret) {
-        return "Basic " + Base64.getEncoder().encodeToString((id + ":" + secret).getBytes(StandardCharsets.UTF_8));
+        return BasicAuth.header(id, secret);
     }
 
     /** Records what the grant left on the request; a no-op handler otherwise. */

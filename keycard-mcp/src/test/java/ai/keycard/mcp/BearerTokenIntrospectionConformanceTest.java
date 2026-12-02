@@ -12,6 +12,7 @@ import ai.keycard.oauth.Credential;
 import ai.keycard.oauth.KeycardHttpTransport;
 import ai.keycard.oauth.NetworkException;
 import ai.keycard.oauth.TokenVerifier;
+import ai.keycard.oauth.testing.BasicAuth;
 import ai.keycard.oauth.testing.IntrospectionStub;
 import ai.keycard.oauth.testing.StubZone;
 import ai.keycard.oauth.testing.StubZone.StubResponse;
@@ -32,7 +33,7 @@ import org.junit.jupiter.api.Test;
 class BearerTokenIntrospectionConformanceTest {
 
     private static final ClientSecret OWNER = ClientSecret.of("owner", "secret");
-    private static final String OWNER_BASIC = "Basic b3duZXI6c2VjcmV0";
+    private static final String OWNER_BASIC = BasicAuth.header("owner", "secret");
 
     @Test
     @DisplayName("row 18: an active response lets the verified caller reach the handler")
@@ -234,7 +235,8 @@ class BearerTokenIntrospectionConformanceTest {
                     .satisfies(call -> assertThat(call.header("Authorization")).isEqualTo(OWNER_BASIC));
             assertThat(b.requests(PATH))
                     .singleElement()
-                    .satisfies(call -> assertThat(call.header("Authorization")).isEqualTo("Basic b3RoZXI6c2VjcmV0"));
+                    .satisfies(call ->
+                            assertThat(call.header("Authorization")).isEqualTo(BasicAuth.header("other", "secret")));
         }
     }
 
