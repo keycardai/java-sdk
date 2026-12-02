@@ -3,6 +3,7 @@ package ai.keycard.oauth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ai.keycard.oauth.testing.BasicAuth;
 import ai.keycard.oauth.testing.StubZone;
 import java.net.URI;
 import java.net.URLDecoder;
@@ -38,7 +39,7 @@ class OAuthSecurityTest {
                         "application/x-www-form-urlencoded",
                         "subject_token=secret-subject&client_secret=secret-client",
                         Duration.ofSeconds(5))
-                .withHeader("Authorization", "Basic c2VjcmV0LWJhc2lj");
+                .withHeader("Authorization", BasicAuth.header("secret", "basic"));
         TransportResponse response = new TransportResponse(
                 200, Map.of("Set-Cookie", List.of("session=secret-cookie")), "{\"access_token\":\"secret-at\"}");
 

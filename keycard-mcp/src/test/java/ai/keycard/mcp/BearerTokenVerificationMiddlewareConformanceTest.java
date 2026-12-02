@@ -7,6 +7,7 @@ import ai.keycard.oauth.ConfigurationException;
 import ai.keycard.oauth.JwtSigner;
 import ai.keycard.oauth.SigningKey;
 import ai.keycard.oauth.TokenVerifier;
+import ai.keycard.oauth.testing.BasicAuth;
 import ai.keycard.oauth.testing.StubZone;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import jakarta.servlet.http.HttpServlet;
@@ -61,7 +62,7 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     void row3() {
         try (StubZone zone = TestServer.zone();
                 TestServer server = protect(zone, new String[0])) {
-            HttpResponse<String> response = server.get("/mcp", "Authorization", "Basic dXNlcjpwYXNz");
+            HttpResponse<String> response = server.get("/mcp", "Authorization", BasicAuth.header("user", "pass"));
 
             assertThat(response.statusCode()).isEqualTo(401);
             assertThat(response.headers().firstValue("WWW-Authenticate").orElseThrow())
