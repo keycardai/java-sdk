@@ -1,3 +1,11 @@
+## v0.11.0 (2026-12-03)
+
+### BREAKING CHANGE
+
+- fix(oauth)!: leave refresh scope unset when the response omits it (#52)
+
+  TokenResponse.scope() returns null for a refresh response without scope. The SDK uses major_version_zero, so this change triggers a minor bump.
+
 ## v0.10.0 (2026-11-26)
 
 
