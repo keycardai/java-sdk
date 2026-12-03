@@ -3,21 +3,29 @@ package ai.keycard.oauth.conformance;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ai.keycard.oauth.InvalidTokenException;
 import ai.keycard.oauth.JwksException;
 import ai.keycard.oauth.JwksKeyring;
+import ai.keycard.oauth.JwtSigner;
+import ai.keycard.oauth.JwtVerifier;
 import ai.keycard.oauth.KeycardHttpTransport;
 import ai.keycard.oauth.NetworkException;
+import ai.keycard.oauth.SigningKey;
 import ai.keycard.oauth.TransportResponse;
 import ai.keycard.oauth.testing.StubZone;
 import ai.keycard.oauth.testing.TestClock;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jose.util.Base64URL;
+import com.nimbusds.jose.util.JSONObjectUtils;
 import java.net.ConnectException;
 import java.net.URI;
 import java.security.PublicKey;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -355,6 +363,71 @@ class JwksCachingConformanceTest {
     }
 
     @Test
+    @DisplayName("row 21: a JWKS holding an RSA key and an ML-DSA (AKP) key fetches, and k1 resolves to the RSA key")
+    void row21() throws Exception {
+        try (StubZone zone = StubZone.start().serveDiscovery()) {
+            zone.respond("GET", StubZone.JWKS_PATH, 200, jwksWith(k1, List.of(akpEntry("k2"))));
+
+            assertThat(keyring(zone).resolve(zone.issuer(), "k1")).isEqualTo(k1.toRSAPublicKey());
+        }
+    }
+
+    @Test
+    @DisplayName("row 22: a kid naming only the ML-DSA (AKP) key is key-not-found, and a token naming it is invalid")
+    void row22() throws Exception {
+        try (StubZone zone = StubZone.start().serveDiscovery()) {
+            zone.respond("GET", StubZone.JWKS_PATH, 200, jwksWith(k1, List.of(akpEntry("k2"))));
+            JwksKeyring keyring = keyring(zone);
+
+            assertThatThrownBy(() -> keyring.resolve(zone.issuer(), "k2"))
+                    .isInstanceOfSatisfying(
+                            JwksException.KeyNotFound.class,
+                            e -> assertThat(e.retryable()).isFalse());
+
+            // Signed with an RSA key whose header names k2, so the keyring, not the signature,
+            // decides the outcome.
+            String token = JwtSigner.of(new SigningKey(k2.toRSAPrivateKey(), "k2", zone.issuer()))
+                    .sign(tokenClaims(zone.issuer()));
+            JwtVerifier verifier = JwtVerifier.builder(zone.issuer())
+                    .keyring(keyring)
+                    .clock(clock)
+                    .build();
+            assertThatThrownBy(() -> verifier.verify(token))
+                    .isInstanceOf(InvalidTokenException.class)
+                    .hasCauseInstanceOf(JwksException.KeyNotFound.class);
+        }
+    }
+
+    @Test
+    @DisplayName("row 23: unregistered kty, OKP and an RSA entry missing n are skipped, and k1 resolves to the RSA key")
+    void row23() throws Exception {
+        Map<String, Object> unregistered = new LinkedHashMap<>();
+        unregistered.put("kty", "XYZ");
+        unregistered.put("kid", "xyz");
+        Map<String, Object> okp = new LinkedHashMap<>();
+        okp.put("kty", "OKP");
+        okp.put("crv", "Ed25519");
+        okp.put("kid", "okp");
+        okp.put("x", "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo");
+        Map<String, Object> rsaWithoutN = new LinkedHashMap<>(k2.toPublicJWK().toJSONObject());
+        rsaWithoutN.remove("n");
+        rsaWithoutN.put("kid", "no-n");
+
+        try (StubZone zone = StubZone.start().serveDiscovery()) {
+            zone.respond("GET", StubZone.JWKS_PATH, 200, jwksWith(k1, List.of(unregistered, okp, rsaWithoutN)));
+            JwksKeyring keyring = keyring(zone);
+
+            assertThat(keyring.resolve(zone.issuer(), "k1")).isEqualTo(k1.toRSAPublicKey());
+            for (String skipped : List.of("xyz", "okp", "no-n")) {
+                assertThatThrownBy(() -> keyring.resolve(zone.issuer(), skipped))
+                        .as(skipped)
+                        .isInstanceOf(JwksException.KeyNotFound.class);
+            }
+            assertThat(zone.requests(StubZone.JWKS_PATH)).hasSize(1);
+        }
+    }
+
+    @Test
     @DisplayName("defaults: key_ttl 5 minutes, cooldown 30 seconds, at most 256 keys")
     void defaults() {
         assertThat(JwksKeyring.DEFAULT_KEY_TTL).isEqualTo(Duration.ofMinutes(5));
@@ -382,6 +455,40 @@ class JwksCachingConformanceTest {
             publics.add(key.toPublicJWK());
         }
         return new JWKSet(publics).toString();
+    }
+
+    /** A JWKS document holding the RSA key's public half followed by raw entries. */
+    private static String jwksWith(RSAKey rsa, List<Map<String, Object>> entries) {
+        List<Object> keys = new ArrayList<>();
+        keys.add(rsa.toPublicJWK().toJSONObject());
+        keys.addAll(entries);
+        Map<String, Object> document = new LinkedHashMap<>();
+        document.put("keys", keys);
+        return JSONObjectUtils.toJSONString(document);
+    }
+
+    /** An RFC 9964 ML-DSA-44 public key entry; pub is 1312 random bytes, the ML-DSA-44 size. */
+    private static Map<String, Object> akpEntry(String kid) {
+        byte[] pub = new byte[1312];
+        new SecureRandom().nextBytes(pub);
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("kty", "AKP");
+        entry.put("alg", "ML-DSA-44");
+        entry.put("kid", kid);
+        entry.put("pub", Base64URL.encode(pub).toString());
+        return entry;
+    }
+
+    private Map<String, Object> tokenClaims(URI issuer) {
+        long now = clock.instant().getEpochSecond();
+        Map<String, Object> claims = new LinkedHashMap<>();
+        claims.put("iss", issuer.toString());
+        claims.put("sub", "user-1");
+        claims.put("aud", "https://api.example.com");
+        claims.put("client_id", "app-1");
+        claims.put("iat", now - 10);
+        claims.put("exp", now + 300);
+        return claims;
     }
 
     /** A scripted zone behind a transport, for failure and concurrency rows. */
