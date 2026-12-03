@@ -428,6 +428,19 @@ class JwksCachingConformanceTest {
     }
 
     @Test
+    @DisplayName("row 23a: an ML-DSA (AKP) key listed first does not hide an RSA key with the same kid")
+    void row23a() throws Exception {
+        try (StubZone zone = StubZone.start().serveDiscovery()) {
+            String jwks = JSONObjectUtils.toJSONString(
+                    Map.of("keys", List.of(akpEntry("k1"), k1.toPublicJWK().toJSONObject())));
+            zone.respond("GET", StubZone.JWKS_PATH, 200, jwks);
+
+            assertThat(keyring(zone).resolve(zone.issuer(), "k1")).isEqualTo(k1.toRSAPublicKey());
+            assertThat(zone.requests(StubZone.JWKS_PATH)).hasSize(1);
+        }
+    }
+
+    @Test
     @DisplayName("defaults: key_ttl 5 minutes, cooldown 30 seconds, at most 256 keys")
     void defaults() {
         assertThat(JwksKeyring.DEFAULT_KEY_TTL).isEqualTo(Duration.ofMinutes(5));
