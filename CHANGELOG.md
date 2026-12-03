@@ -1,3 +1,6 @@
+## v0.11.1 (2026-12-03)
+- fix(oauth): skip JWKS entries the keyring cannot use (SDK-190) (#54)
+
 ## v0.11.0 (2026-12-03)
 
 ### BREAKING CHANGE
