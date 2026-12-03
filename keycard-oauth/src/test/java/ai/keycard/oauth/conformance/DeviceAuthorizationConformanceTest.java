@@ -3,6 +3,7 @@ package ai.keycard.oauth.conformance;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ai.keycard.oauth.AuthorizationCodeClient;
 import ai.keycard.oauth.AuthorizationServerDiscovery;
 import ai.keycard.oauth.AuthorizationServerMetadata;
 import ai.keycard.oauth.ClientAuthentication;
@@ -773,6 +774,70 @@ class DeviceAuthorizationConformanceTest {
     }
 
     // --- helpers ---------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("row 39: device authorization sends offline_access only when listed")
+    void row39() {
+        try (StubZone zone = zone()) {
+            DeviceAuthorizationClient client = publicClient(zone);
+            client.requestDeviceAuthorization(List.of("openid", "offline_access"), List.of());
+            client.requestDeviceAuthorization(List.of("openid"), List.of());
+            client.requestDeviceAuthorization(List.of(), List.of());
+
+            List<RecordedRequest> requests = zone.requests(StubZone.DEVICE_AUTHORIZATION_PATH);
+            assertThat(requests.get(0).formParams()).containsEntry("scope", List.of("openid offline_access"));
+            assertThat(requests.get(1).formParams()).containsEntry("scope", List.of("openid"));
+            assertThat(requests.get(2).formParams()).doesNotContainKey("scope");
+        }
+    }
+
+    @Test
+    @DisplayName("row 40: device poll reports granted scopes independently of the refresh token")
+    void row40() {
+        try (StubZone zone = zone()) {
+            DeviceAuthorizationClient client = publicClient(zone);
+            script(
+                    zone,
+                    StubResponse.json(
+                            200,
+                            "{\"access_token\":\"at\",\"refresh_token\":\"rt\",\"scope\":\"openid offline_access\"}"),
+                    StubResponse.json(200, TOKEN));
+            TokenResponse background =
+                    client.pollOnce(client.requestDeviceAuthorization(List.of("openid", "offline_access"), List.of()));
+            TokenResponse foreground =
+                    client.pollOnce(client.requestDeviceAuthorization(List.of("openid", "offline_access"), List.of()));
+
+            assertThat(background.refreshToken()).isEqualTo("rt");
+            assertThat(background.scope()).containsExactly("openid", "offline_access");
+            assertThat(foreground.refreshToken()).isEqualTo("rt");
+            assertThat(foreground.scope()).containsExactly("openid");
+        }
+    }
+
+    @Test
+    @DisplayName("row 41: refreshing a device grant does not infer an omitted scope")
+    void row41() {
+        try (StubZone zone = zone()) {
+            DeviceAuthorizationClient device = publicClient(zone);
+            script(
+                    zone,
+                    StubResponse.json(200, TOKEN),
+                    StubResponse.json(200, "{\"access_token\":\"renewed\",\"refresh_token\":\"rotated\"}"));
+            TokenResponse grant = device.pollOnce(device.requestDeviceAuthorization(List.of("openid"), List.of()));
+            AuthorizationCodeClient client = AuthorizationCodeClient.builder(zone.issuer())
+                    .clientId("device-cli")
+                    .build();
+            TokenResponse refreshed = client.refresh(grant.refreshToken(), List.of(), List.of("offline_access"));
+
+            assertThat(zone.requests(StubZone.TOKEN_PATH).get(1).formParams())
+                    .containsEntry("grant_type", List.of("refresh_token"))
+                    .containsEntry("refresh_token", List.of("rt"))
+                    .containsEntry("scope", List.of("offline_access"));
+            assertThat(refreshed.accessToken()).isEqualTo("renewed");
+            assertThat(refreshed.refreshToken()).isEqualTo("rotated");
+            assertThat(refreshed.scope()).isNull();
+        }
+    }
 
     private static StubZone zone() {
         StubZone zone = StubZone.start().serveDiscovery();

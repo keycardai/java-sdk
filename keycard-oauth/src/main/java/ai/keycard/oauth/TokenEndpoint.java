@@ -34,7 +34,7 @@ final class TokenEndpoint {
 
     /**
      * As {@link #post}, with OAuth error codes this operation treats as permanent on top of base's
-     * table, such as {@code invalid_grant} on a refresh.
+     * table.
      */
     static TokenResponse post(
             KeycardHttpTransport transport,
@@ -44,11 +44,32 @@ final class TokenEndpoint {
             Duration timeout,
             String operation,
             java.util.Set<String> locallyPermanent) {
+        return post(transport, endpoint, form, auth, timeout, operation, locallyPermanent, false);
+    }
+
+    static TokenResponse postRefresh(
+            KeycardHttpTransport transport,
+            URI endpoint,
+            Map<String, List<String>> form,
+            ClientAuthentication auth,
+            Duration timeout) {
+        return post(transport, endpoint, form, auth, timeout, "refresh", java.util.Set.of("invalid_grant"), true);
+    }
+
+    private static TokenResponse post(
+            KeycardHttpTransport transport,
+            URI endpoint,
+            Map<String, List<String>> form,
+            ClientAuthentication auth,
+            Duration timeout,
+            String operation,
+            java.util.Set<String> locallyPermanent,
+            boolean preserveMissingScope) {
         TransportResponse response = send(transport, endpoint, form, auth, timeout);
         if (!response.isSuccess()) {
             throw error(response, operation + " request", locallyPermanent);
         }
-        return parseToken(response.body(), operation);
+        return parseToken(response.body(), operation, preserveMissingScope);
     }
 
     /** POSTs a form with client authentication merged in, and returns the raw response. */
@@ -111,7 +132,7 @@ final class TokenEndpoint {
                 what + " returned HTTP " + response.status(), response.status(), response.body());
     }
 
-    static TokenResponse parseToken(String body, String operation) {
+    private static TokenResponse parseToken(String body, String operation, boolean preserveMissingScope) {
         Map<String, Object> document = parseObjectOrNull(body);
         if (document == null) {
             throw invalid(operation + " response is not a JSON object");
@@ -123,11 +144,12 @@ final class TokenEndpoint {
         if (tokenType != null && !(tokenType instanceof String)) {
             throw invalid(operation + " response has a token_type that is not a string");
         }
+        Object scope = document.get("scope");
         return new TokenResponse(
                 accessToken,
                 tokenType == null || ((String) tokenType).isEmpty() ? "Bearer" : (String) tokenType,
                 expiresIn(document.get("expires_in"), operation),
-                scopes(document.get("scope"), operation),
+                scope == null && preserveMissingScope ? null : scopes(scope, operation),
                 optionalString(document, "issued_token_type", operation),
                 optionalString(document, "refresh_token", operation),
                 optionalString(document, "id_token", operation),
