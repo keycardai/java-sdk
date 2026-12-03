@@ -21,7 +21,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.StringJoiner;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -299,7 +298,8 @@ public final class AuthorizationCodeClient {
      * @param refreshToken the refresh token
      * @param resources RFC 8707 resources to narrow to, or empty
      * @param scopes scopes to narrow to, or empty for the original grant
-     * @return the renewed tokens
+     * @return the renewed tokens, with {@link TokenResponse#scope()} set only if the response
+     *     supplies it
      * @throws OAuthErrorException with {@code invalid_grant} when the refresh token is expired,
      *     revoked or another client's. The error is retryable only on HTTP 429 or 5xx. Sign in
      *     again on a permanent error.
@@ -319,14 +319,7 @@ public final class AuthorizationCodeClient {
             form.put("resource", values);
         }
         URI endpoint = metadata.tokenEndpoint(issuer);
-        return TokenEndpoint.post(
-                transport,
-                endpoint,
-                form,
-                clientAuthentication(endpoint),
-                fetchTimeout,
-                "refresh",
-                Set.of("invalid_grant"));
+        return TokenEndpoint.postRefresh(transport, endpoint, form, clientAuthentication(endpoint), fetchTimeout);
     }
 
     /**

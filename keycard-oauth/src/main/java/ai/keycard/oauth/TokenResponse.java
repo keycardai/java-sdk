@@ -14,7 +14,8 @@ import org.jspecify.annotations.Nullable;
  * @param accessToken the issued token
  * @param tokenType the token type, {@code Bearer} when the server omits it
  * @param expiresIn the token's lifetime, or {@code null} when the server didn't say
- * @param scope the granted scopes, parsed from the space-separated wire value; empty when omitted
+ * @param scope the granted scopes, parsed from the space-separated wire value; {@code null}
+ *     when omitted on refresh, empty when omitted on other grants
  * @param issuedTokenType the issued token's type (RFC 8693), or {@code null}
  * @param refreshToken a refresh token, or {@code null}
  * @param idToken an OpenID Connect ID token, or {@code null}
@@ -24,7 +25,7 @@ public record TokenResponse(
         String accessToken,
         String tokenType,
         @Nullable Duration expiresIn,
-        List<String> scope,
+        @Nullable List<String> scope,
         @Nullable String issuedTokenType,
         @Nullable String refreshToken,
         @Nullable String idToken,
@@ -36,7 +37,7 @@ public record TokenResponse(
      * @param accessToken the issued token
      * @param tokenType the token type
      * @param expiresIn the lifetime, or {@code null}
-     * @param scope the granted scopes
+     * @param scope the granted scopes, or {@code null} when unset
      * @param issuedTokenType the issued token's type, or {@code null}
      * @param refreshToken the refresh token, or {@code null}
      * @param idToken the ID token, or {@code null}
@@ -45,7 +46,9 @@ public record TokenResponse(
     public TokenResponse {
         Objects.requireNonNull(accessToken, "accessToken");
         Objects.requireNonNull(tokenType, "tokenType");
-        scope = List.copyOf(scope);
+        if (scope != null) {
+            scope = List.copyOf(scope);
+        }
         raw = Collections.unmodifiableMap(new LinkedHashMap<>(raw));
     }
 

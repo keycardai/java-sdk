@@ -507,6 +507,99 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
+    @DisplayName(
+            "row 36: authorize sends caller scopes or preserves endpoint scope, and sign-in reports granted scopes")
+    void row36() {
+        record Request(List<String> scopes, String endpointQuery, List<String> expectedScope) {}
+        for (Request request : List.of(
+                new Request(List.of("openid", "offline_access"), "", List.of("openid offline_access")),
+                new Request(List.of("openid"), "?scope=openid%20offline_access", List.of("openid")),
+                new Request(List.of(), "", List.of()),
+                new Request(List.of(), "?scope=openid%20offline_access", List.of("openid offline_access")))) {
+            try (StubZone zone = zone()) {
+                URI endpoint = URI.create(zone.url(StubZone.AUTHORIZE_PATH) + request.endpointQuery());
+                zone.respond(
+                        "GET",
+                        StubZone.DISCOVERY_PATH,
+                        200,
+                        "{\"issuer\":\"" + zone.issuer() + "\",\"token_endpoint\":\"" + zone.url(StubZone.TOKEN_PATH)
+                                + "\",\"authorization_endpoint\":\"" + endpoint + "\"}");
+                AuthorizationCodeClient client = client(zone);
+                URI authorize = AuthorizationCodeClient.buildAuthorizeUrl(
+                        endpoint, "my-cli", REDIRECT, Pkce.generate(), "state", request.scopes(), List.of());
+                WebAppFlow flow = client.begin(REDIRECT, request.scopes(), List.of());
+                assertAuthorizeScope(authorize, request.expectedScope());
+                assertAuthorizeScope(flow.url(), request.expectedScope());
+
+                TokenResponse foreground = client.complete(
+                        Map.of("code", "code", "state", flow.state()), flow.state(), flow.codeVerifier(), REDIRECT);
+                assertThat(foreground.refreshToken()).isEqualTo("rt-2");
+                assertThat(foreground.scope()).containsExactly("openid");
+
+                boolean offline = request.expectedScope().equals(List.of("openid offline_access"));
+                if (offline) {
+                    zone.respond(
+                            "POST",
+                            StubZone.TOKEN_PATH,
+                            200,
+                            "{\"access_token\":\"at\",\"scope\":\"openid offline_access\"}");
+                }
+                AuthorizationCodeClient.Loopback.Builder options = AuthorizationCodeClient.Loopback.builder()
+                        .browser(url -> {
+                            assertAuthorizeScope(url, request.expectedScope());
+                            Map<String, List<String>> params = query(url);
+                            get(URI.create(params.get("redirect_uri").get(0) + "?code=browser-code&state="
+                                    + params.get("state").get(0)));
+                        });
+                if (!request.scopes().isEmpty()) {
+                    options.scopes(request.scopes().toArray(String[]::new));
+                }
+                TokenResponse signedIn = client.authenticate(options.build());
+                if (offline) {
+                    assertThat(signedIn.refreshToken()).isNull();
+                    assertThat(signedIn.scope()).containsExactly("openid", "offline_access");
+                } else {
+                    assertThat(signedIn.refreshToken()).isEqualTo("rt-2");
+                    assertThat(signedIn.scope()).containsExactly("openid");
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("row 37: refresh sends only explicit scopes and leaves omitted response scope unset")
+    void row37() {
+        try (StubZone zone = zone()) {
+            AuthorizationCodeClient client = client(zone);
+            zone.respond(
+                    "POST",
+                    StubZone.TOKEN_PATH,
+                    200,
+                    "{\"access_token\":\"at\",\"refresh_token\":\"rt\",\"scope\":\"openid offline_access\"}");
+            TokenResponse grant = client.exchangeCode("code", "verifier", REDIRECT);
+            zone.respond(
+                    "POST", StubZone.TOKEN_PATH, 200, "{\"access_token\":\"renewed\",\"refresh_token\":\"rotated\"}");
+
+            for (List<String> scopes :
+                    List.of(List.of("offline_access"), List.of("openid", "offline_access"), List.<String>of())) {
+                TokenResponse refreshed = client.refresh(grant.refreshToken(), List.of(), scopes);
+                assertThat(refreshed.accessToken()).isEqualTo("renewed");
+                assertThat(refreshed.refreshToken()).isEqualTo("rotated");
+                assertThat(refreshed.scope()).isNull();
+            }
+            List<StubZone.RecordedRequest> requests = zone.requests(StubZone.TOKEN_PATH);
+            assertThat(requests.get(1).formParams()).containsEntry("scope", List.of("offline_access"));
+            assertThat(requests.get(2).formParams()).containsEntry("scope", List.of("openid offline_access"));
+            assertThat(requests.get(3).formParams()).doesNotContainKey("scope");
+
+            zone.respond("POST", StubZone.TOKEN_PATH, 200, "{\"access_token\":\"renewed\",\"scope\":\"openid\"}");
+            assertThat(client.refresh(grant.refreshToken(), List.of(), List.of())
+                            .scope())
+                    .containsExactly("openid");
+        }
+    }
+
+    @Test
     @DisplayName("high-level flow: the loopback server receives the redirect and the code is exchanged")
     void loopbackFlow() {
         try (StubZone zone = zone()) {
@@ -574,6 +667,14 @@ class AuthorizationCodePkceConformanceTest {
                     .add(URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8));
         }
         return params;
+    }
+
+    private static void assertAuthorizeScope(URI url, List<String> expectedScope) {
+        if (expectedScope.isEmpty()) {
+            assertThat(query(url)).doesNotContainKey("scope");
+        } else {
+            assertThat(query(url)).containsEntry("scope", expectedScope);
+        }
     }
 
     private static void get(URI url) {
