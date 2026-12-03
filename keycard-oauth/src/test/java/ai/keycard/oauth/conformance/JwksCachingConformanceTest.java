@@ -36,9 +36,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /** jwks-caching.md (spec-version 4), Unit Tests table. */
 class JwksCachingConformanceTest {
@@ -427,17 +431,45 @@ class JwksCachingConformanceTest {
         }
     }
 
-    @Test
-    @DisplayName("row 23a: an ML-DSA (AKP) key listed first does not hide an RSA key with the same kid")
-    void row23a() throws Exception {
+    @ParameterizedTest(name = "{0} first")
+    @MethodSource("unusableEntries")
+    @DisplayName("row 23a: an unusable key listed first does not hide an RSA key with the same kid")
+    void row23a(String description, Map<String, Object> unusable) throws Exception {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             String jwks = JSONObjectUtils.toJSONString(
-                    Map.of("keys", List.of(akpEntry("k1"), k1.toPublicJWK().toJSONObject())));
+                    Map.of("keys", List.of(unusable, k1.toPublicJWK().toJSONObject())));
             zone.respond("GET", StubZone.JWKS_PATH, 200, jwks);
 
             assertThat(keyring(zone).resolve(zone.issuer(), "k1")).isEqualTo(k1.toRSAPublicKey());
             assertThat(zone.requests(StubZone.JWKS_PATH)).hasSize(1);
         }
+    }
+
+    static Stream<Arguments> unusableEntries() {
+        return Stream.of(
+                Arguments.of("ML-DSA (AKP)", akpEntry("k1")),
+                Arguments.of(
+                        "OKP",
+                        Map.of(
+                                "kty",
+                                "OKP",
+                                "kid",
+                                "k1",
+                                "crv",
+                                "Ed25519",
+                                "x",
+                                "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo")),
+                Arguments.of(
+                        "oct", Map.of("kty", "oct", "kid", "k1", "k", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8")),
+                Arguments.of("RSA with unsupported alg", otherRsaEntry("alg", "PS256")),
+                Arguments.of("RSA with use=enc", otherRsaEntry("use", "enc")));
+    }
+
+    private static Map<String, Object> otherRsaEntry(String field, String value) {
+        Map<String, Object> entry = new LinkedHashMap<>(k2.toPublicJWK().toJSONObject());
+        entry.put("kid", "k1");
+        entry.put(field, value);
+        return entry;
     }
 
     @Test

@@ -1,5 +1,6 @@
 package ai.keycard.oauth;
 
+import com.nimbusds.jose.Algorithm;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.JWK;
@@ -290,10 +291,18 @@ public final class JwksKeyring implements VerificationKeyring {
             try {
                 @SuppressWarnings("unchecked")
                 JWK jwk = JWK.parse((Map<String, Object>) raw);
+                Algorithm alg = jwk.getAlgorithm();
+                KeyUse use = jwk.getKeyUse();
+                if ((alg != null && !JwtVerifier.SUPPORTED_ALGORITHMS.contains(alg.getName()))
+                        || (use != null && !KeyUse.SIGNATURE.equals(use))) {
+                    continue;
+                }
                 if (jwk instanceof RSAKey rsa) {
                     rsa.toRSAPublicKey();
                 } else if (jwk instanceof ECKey ec) {
                     ec.toECPublicKey();
+                } else {
+                    continue;
                 }
                 usable.add(jwk);
             } catch (ParseException | JOSEException | RuntimeException e) {
@@ -344,7 +353,7 @@ public final class JwksKeyring implements VerificationKeyring {
         @Nullable
         JWK find(String kid) {
             for (JWK jwk : set.getKeys()) {
-                if (kid.equals(jwk.getKeyID()) && (jwk.getKeyUse() == null || jwk.getKeyUse() == KeyUse.SIGNATURE)) {
+                if (kid.equals(jwk.getKeyID())) {
                     return jwk;
                 }
             }
