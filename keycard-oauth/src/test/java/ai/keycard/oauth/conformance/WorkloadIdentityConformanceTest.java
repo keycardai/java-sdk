@@ -9,6 +9,7 @@ import ai.keycard.oauth.ClientCredentialsClient;
 import ai.keycard.oauth.ConfigurationException;
 import ai.keycard.oauth.DeviceAuthorizationClient;
 import ai.keycard.oauth.FileTokenSource;
+import ai.keycard.oauth.FlyTokenSource;
 import ai.keycard.oauth.GcpMetadataTokenSource;
 import ai.keycard.oauth.HttpStatusException;
 import ai.keycard.oauth.NetworkException;
@@ -21,9 +22,11 @@ import ai.keycard.oauth.WorkloadIdentityRuntimeException;
 import ai.keycard.oauth.testing.StubZone;
 import ai.keycard.oauth.testing.StubZone.StubResponse;
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -32,9 +35,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * workload-identity.md (spec-version 2), Unit Tests table. Rows 9 ({@code FlyTokenSource}) and 10
- * (the deprecated EKS constructors) have no Java counterpart by design: Java ships neither (see
- * docs/idiom-profile.md and the plan's out-of-scope list).
+ * workload-identity.md (spec-version 7), Unit Tests table. Row 10 (the deprecated EKS
+ * constructors) has no Java counterpart by design: Java ships no deprecated surface (see
+ * docs/conformance-report.md).
  */
 class WorkloadIdentityConformanceTest {
 
@@ -384,6 +387,141 @@ class WorkloadIdentityConformanceTest {
                             assertThat(e.retryable()).isTrue();
                         });
             }
+        }
+    }
+
+    @Test
+    @DisplayName("row 9: Fly POSTs {\"aud\": audience} to /v1/tokens/oidc on the overridden socket")
+    void row9() {
+        try (FlyApiStub fly = FlyApiStub.start(dir.resolve("api.sock"), FlyApiStub.http(200, "fly.signed.jwt\n"))) {
+            FlyTokenSource source = FlyTokenSource.builder()
+                    .audience("https://acme.keycard.cloud")
+                    .socketPath(fly.socket())
+                    .build();
+
+            assertThat(source.identityToken()).isEqualTo("fly.signed.jwt");
+
+            FlyApiStub.Request request = fly.requests().get(0);
+            assertThat(request.requestLine()).isEqualTo("POST /v1/tokens/oidc HTTP/1.1");
+            assertThat(request.header("Content-Type")).isEqualTo("application/json");
+            assertThat(request.body()).isEqualTo("{\"aud\":\"https://acme.keycard.cloud\"}");
+        }
+    }
+
+    @Test
+    @DisplayName("row 9: without an audience the body is {}; the default socket is /.fly/api")
+    void row9NoAudience() {
+        assertThat(FlyTokenSource.DEFAULT_SOCKET_PATH).isEqualTo(Path.of("/.fly/api"));
+        assertThat(FlyTokenSource.builder().build()).hasToString("FlyTokenSource[/.fly/api]");
+        try (FlyApiStub fly = FlyApiStub.start(dir.resolve("api.sock"), FlyApiStub.http(200, "fly.jwt"))) {
+            FlyTokenSource source =
+                    FlyTokenSource.builder().socketPath(fly.socket()).build();
+
+            assertThat(source.identityToken()).isEqualTo("fly.jwt");
+            assertThat(fly.requests().get(0).body()).isEqualTo("{}");
+        }
+    }
+
+    @Test
+    @DisplayName("row 20: the Fly 429 is retryable regardless of the body")
+    void row20Fly() {
+        for (String body : List.of("", "{\"error\":\"invalid_client\"}")) {
+            try (FlyApiStub fly = FlyApiStub.start(dir.resolve("api.sock"), FlyApiStub.http(429, body))) {
+                FlyTokenSource source =
+                        FlyTokenSource.builder().socketPath(fly.socket()).build();
+                assertThatThrownBy(source::identityToken)
+                        .isInstanceOfSatisfying(WorkloadIdentityRuntimeException.class, e -> {
+                            assertThat(e.source()).isEqualTo("fly");
+                            assertThat(e.retryable()).isTrue();
+                            assertThat(e.getCause())
+                                    .isInstanceOfSatisfying(
+                                            HttpStatusException.class,
+                                            s -> assertThat(s.status()).isEqualTo(429));
+                        });
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Fly 5xx is retryable; another 4xx is not")
+    void flyStatusClassification() {
+        for (int status : List.of(500, 503, 403, 404)) {
+            try (FlyApiStub fly = FlyApiStub.start(dir.resolve("api.sock"), FlyApiStub.http(status, "nope"))) {
+                FlyTokenSource source =
+                        FlyTokenSource.builder().socketPath(fly.socket()).build();
+                assertThatThrownBy(source::identityToken)
+                        .isInstanceOfSatisfying(WorkloadIdentityRuntimeException.class, e -> {
+                            assertThat(e.source()).isEqualTo("fly");
+                            assertThat(e.retryable()).isEqualTo(status >= 500);
+                        });
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Fly: a missing socket and a silent API are retryable network failures")
+    void flyUnreachable() {
+        FlyTokenSource missing =
+                FlyTokenSource.builder().socketPath(dir.resolve("absent.sock")).build();
+        assertThatThrownBy(missing::identityToken).isInstanceOfSatisfying(WorkloadIdentityRuntimeException.class, e -> {
+            assertThat(e.source()).isEqualTo("fly");
+            assertThat(e.getCause()).isInstanceOf(NetworkException.class);
+            assertThat(e.retryable()).isTrue();
+        });
+
+        try (FlyApiStub fly = FlyApiStub.start(dir.resolve("api.sock"), null)) {
+            FlyTokenSource silent = FlyTokenSource.builder()
+                    .socketPath(fly.socket())
+                    .timeout(Duration.ofMillis(200))
+                    .build();
+            assertThatThrownBy(silent::identityToken)
+                    .isInstanceOfSatisfying(WorkloadIdentityRuntimeException.class, e -> {
+                        assertThat(e.getCause()).isInstanceOf(NetworkException.class);
+                        assertThat(e.getCause().getCause()).isInstanceOf(SocketTimeoutException.class);
+                        assertThat(e.retryable()).isTrue();
+                    });
+        }
+    }
+
+    @Test
+    @DisplayName("Fly: a chunked response is decoded; an empty token is a non-retryable runtime error")
+    void flyResponseBodies() {
+        String chunked = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+                + "4\r\nfly.\r\n6;ext=1\r\nsigned\r\n0\r\n\r\n";
+        try (FlyApiStub fly = FlyApiStub.start(dir.resolve("chunked.sock"), chunked)) {
+            assertThat(FlyTokenSource.builder().socketPath(fly.socket()).build().identityToken())
+                    .isEqualTo("fly.signed");
+        }
+        try (FlyApiStub fly = FlyApiStub.start(dir.resolve("empty.sock"), FlyApiStub.http(200, " \n"))) {
+            FlyTokenSource source =
+                    FlyTokenSource.builder().socketPath(fly.socket()).build();
+            assertThatThrownBy(source::identityToken)
+                    .isInstanceOfSatisfying(WorkloadIdentityRuntimeException.class, e -> {
+                        assertThat(e.source()).isEqualTo("fly");
+                        assertThat(e.retryable()).isFalse();
+                    });
+        }
+    }
+
+    @Test
+    @DisplayName("Fly: a blank audience or a non-positive timeout fails at construction")
+    void flyConfiguration() {
+        assertThatThrownBy(() -> FlyTokenSource.builder().audience(" "))
+                .isInstanceOfSatisfying(WorkloadIdentityConfigurationException.class, e -> {
+                    assertThat(e.source()).isEqualTo("fly");
+                    assertThat(e.retryable()).isFalse();
+                });
+        assertThatThrownBy(() -> FlyTokenSource.builder().timeout(Duration.ZERO))
+                .isInstanceOf(WorkloadIdentityConfigurationException.class);
+    }
+
+    @Test
+    @DisplayName("Fly: a WorkloadIdentity over the source sends its token as the client assertion")
+    void flyCredential() {
+        try (FlyApiStub fly = FlyApiStub.start(dir.resolve("api.sock"), FlyApiStub.http(200, "fly.jwt"))) {
+            WorkloadIdentity credential = WorkloadIdentity.of(
+                    FlyTokenSource.builder().socketPath(fly.socket()).build());
+            assertThat(prepare(credential).clientAssertion()).isEqualTo("fly.jwt");
         }
     }
 
