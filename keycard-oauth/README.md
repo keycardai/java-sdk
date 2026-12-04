@@ -27,7 +27,7 @@ The issued token's `sub` is still the user, and the zone records your applicatio
 | Credential | Use it when |
 | --- | --- |
 | `ClientSecret.of(id, secret)` | You have a registered client id and secret. `ClientSecret.perZone(...)` holds one pair per zone. |
-| `WorkloadIdentity.builder(source).clientId(id)` | The platform gives the workload a token: a projected Kubernetes service-account token, an EKS or AKS token file, GCP metadata, or a SPIFFE JWT-SVID (see `keycard-spiffe`). |
+| `WorkloadIdentity.builder(source).clientId(id)` | The platform gives the workload a token: a projected Kubernetes service-account token, an EKS or AKS token file, GCP metadata, the Fly.io Machines API (`FlyTokenSource`), or a SPIFFE JWT-SVID (see `keycard-spiffe`). |
 | `WebIdentity.builder().clientId(id)` | The workload can keep a key. It generates an RSA key on first use and signs `private_key_jwt` assertions; publish `publicJwks()` for the zone. |
 | `CredentialDiscovery.discover(System.getenv())` | You want the same build to pick its credential from `KEYCARD_*` variables, from a laptop secret to a cluster token file. |
 

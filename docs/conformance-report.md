@@ -35,7 +35,7 @@ rows, such as construction errors and Java-specific edges, named without a row n
 | `oauth-client/device-authorization` | `DeviceAuthorizationConformanceTest` | 28 |
 | `oauth-client/dynamic-client-registration` | `DynamicClientRegistrationConformanceTest` | 6 |
 | `application-credentials/client-secret` | `ClientSecretConformanceTest` | 9 |
-| `application-credentials/workload-identity` | `WorkloadIdentityConformanceTest` | 13 |
+| `application-credentials/workload-identity` | `WorkloadIdentityConformanceTest` | 27 |
 | `application-credentials/web-identity` | `WebIdentityConformanceTest` | 13 |
 | `application-credentials/credential-discovery` | `CredentialDiscoveryConformanceTest` | 25 |
 | `jwt-jwks/jwt-signing-and-verification` | `JwtSigningAndVerificationConformanceTest` | 16 |
