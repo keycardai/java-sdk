@@ -2,6 +2,7 @@ package ai.keycard.oauth.conformance;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import ai.keycard.oauth.AuthorizationCodeClient;
 import ai.keycard.oauth.ClientAuthentication;
@@ -23,13 +24,19 @@ import ai.keycard.oauth.testing.StubZone;
 import ai.keycard.oauth.testing.StubZone.StubResponse;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
+import java.net.StandardProtocolFamily;
 import java.net.URI;
+import java.net.UnixDomainSocketAddress;
+import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SocketChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -480,6 +487,121 @@ class WorkloadIdentityConformanceTest {
                         assertThat(e.getCause().getCause()).isInstanceOf(SocketTimeoutException.class);
                         assertThat(e.retryable()).isTrue();
                     });
+        }
+    }
+
+    @Test
+    @DisplayName("Fly: a write the API never reads times out within the deadline")
+    void flyWriteTimeout() {
+        String audience = "a".repeat(4 * 1024 * 1024);
+        try (FlyApiStub fly = FlyApiStub.deaf(dir.resolve("api.sock"))) {
+            FlyTokenSource source = FlyTokenSource.builder()
+                    .audience(audience)
+                    .socketPath(fly.socket())
+                    .timeout(Duration.ofMillis(300))
+                    .build();
+            assertTimeoutPreemptively(
+                    Duration.ofSeconds(5),
+                    () -> assertThatThrownBy(source::identityToken)
+                            .isInstanceOfSatisfying(WorkloadIdentityRuntimeException.class, e -> {
+                                assertThat(e.source()).isEqualTo("fly");
+                                assertThat(e.retryable()).isTrue();
+                                assertThat(e.getCause()).isInstanceOf(NetworkException.class);
+                                assertThat(e.getCause().getCause()).isInstanceOf(SocketTimeoutException.class);
+                            }));
+        }
+    }
+
+    @Test
+    @DisplayName("Fly: a connect to a socket whose backlog is full fails within the deadline")
+    void flyConnectBacklogFull() throws IOException {
+        Path socket = dir.resolve("full.sock");
+        List<SocketChannel> fillers = new ArrayList<>();
+        try (ServerSocketChannel server = ServerSocketChannel.open(StandardProtocolFamily.UNIX)) {
+            server.bind(UnixDomainSocketAddress.of(socket), 1);
+            try {
+                for (int i = 0; i < 16; i++) {
+                    SocketChannel filler = SocketChannel.open(StandardProtocolFamily.UNIX);
+                    fillers.add(filler);
+                    filler.configureBlocking(false);
+                    filler.connect(UnixDomainSocketAddress.of(socket));
+                }
+            } catch (IOException backlogFull) {
+                // The backlog is full once a non-blocking connect is refused.
+            }
+            FlyTokenSource source = FlyTokenSource.builder()
+                    .socketPath(socket)
+                    .timeout(Duration.ofMillis(300))
+                    .build();
+            assertTimeoutPreemptively(
+                    Duration.ofSeconds(5),
+                    () -> assertThatThrownBy(source::identityToken)
+                            .isInstanceOfSatisfying(WorkloadIdentityRuntimeException.class, e -> {
+                                assertThat(e.source()).isEqualTo("fly");
+                                assertThat(e.retryable()).isTrue();
+                                assertThat(e.getCause()).isInstanceOf(NetworkException.class);
+                            }));
+        } finally {
+            for (SocketChannel filler : fillers) {
+                filler.close();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Fly: an interrupt ends the wait at once, is not retryable, and leaves the flag set")
+    void flyInterrupted() throws InterruptedException {
+        try (FlyApiStub fly = FlyApiStub.start(dir.resolve("api.sock"), null)) {
+            FlyTokenSource source = FlyTokenSource.builder()
+                    .socketPath(fly.socket())
+                    .timeout(Duration.ofSeconds(30))
+                    .build();
+            AtomicReference<Throwable> failure = new AtomicReference<>();
+            AtomicReference<Boolean> flagSet = new AtomicReference<>();
+            Thread caller = new Thread(() -> {
+                try {
+                    source.identityToken();
+                } catch (RuntimeException e) {
+                    failure.set(e);
+                }
+                flagSet.set(Thread.currentThread().isInterrupted());
+            });
+            caller.start();
+            while (fly.requests().isEmpty()) {
+                Thread.sleep(10);
+            }
+            long start = System.nanoTime();
+            caller.interrupt();
+            caller.join(5_000);
+
+            assertThat(caller.isAlive()).isFalse();
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+            assertThat(flagSet.get()).isTrue();
+            assertThat(failure.get()).isInstanceOfSatisfying(WorkloadIdentityRuntimeException.class, e -> {
+                assertThat(e.source()).isEqualTo("fly");
+                assertThat(e.retryable()).isFalse();
+                assertThat(e.getCause()).isInstanceOf(NetworkException.class);
+                assertThat(e.getCause().getCause()).isInstanceOf(InterruptedException.class);
+            });
+        }
+    }
+
+    @Test
+    @DisplayName("Fly: a chunk size past the body cap is a non-retryable malformed response")
+    void flyOversizedChunk() {
+        for (String size : List.of("7fffffff", "7ffffffe", "100001")) {
+            String chunked = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n" + size
+                    + "\r\nfly.jwt\r\n0\r\n\r\n";
+            try (FlyApiStub fly = FlyApiStub.start(dir.resolve("chunk.sock"), chunked)) {
+                FlyTokenSource source =
+                        FlyTokenSource.builder().socketPath(fly.socket()).build();
+                assertThatThrownBy(source::identityToken)
+                        .isInstanceOfSatisfying(WorkloadIdentityRuntimeException.class, e -> {
+                            assertThat(e.source()).isEqualTo("fly");
+                            assertThat(e.retryable()).isFalse();
+                            assertThat(e).hasMessageContaining("malformed");
+                        });
+            }
         }
     }
 
