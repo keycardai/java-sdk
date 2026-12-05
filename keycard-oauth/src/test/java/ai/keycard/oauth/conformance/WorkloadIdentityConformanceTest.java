@@ -587,6 +587,27 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
+    @DisplayName("Fly: an already interrupted caller sends nothing and gets a non-retryable error")
+    void flyInterruptedBeforeSend() {
+        try (FlyApiStub fly = FlyApiStub.start(dir.resolve("api.sock"), FlyApiStub.http(200, "fly.jwt"))) {
+            FlyTokenSource source =
+                    FlyTokenSource.builder().socketPath(fly.socket()).build();
+            Thread.currentThread().interrupt();
+            try {
+                assertThatThrownBy(source::identityToken)
+                        .isInstanceOfSatisfying(WorkloadIdentityRuntimeException.class, e -> {
+                            assertThat(e.retryable()).isFalse();
+                            assertThat(e.getCause().getCause()).isInstanceOf(InterruptedException.class);
+                        });
+                assertThat(Thread.currentThread().isInterrupted()).isTrue();
+            } finally {
+                Thread.interrupted();
+            }
+            assertThat(fly.requests()).isEmpty();
+        }
+    }
+
+    @Test
     @DisplayName("Fly: a chunk size past the body cap is a non-retryable malformed response")
     void flyOversizedChunk() {
         for (String size : List.of("7fffffff", "7ffffffe", "100001")) {

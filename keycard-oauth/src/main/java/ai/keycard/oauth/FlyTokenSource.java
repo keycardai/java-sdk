@@ -128,6 +128,9 @@ public final class FlyTokenSource implements IdentityTokenSource {
                 + "Accept: */*\r\n"
                 + "Content-Length: " + payload.length + "\r\n"
                 + "Connection: close\r\n\r\n";
+        if (Thread.currentThread().isInterrupted()) {
+            throw new RequestInterruptedException();
+        }
         long deadline = System.nanoTime() + timeout.toNanos();
         try (SocketChannel channel = SocketChannel.open(StandardProtocolFamily.UNIX);
                 Selector selector = Selector.open()) {
