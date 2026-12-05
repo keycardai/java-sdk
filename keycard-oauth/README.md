@@ -22,6 +22,23 @@ TokenResponse token = exchange.exchangeToken(userAccessToken, URI.create("https:
 
 The issued token's `sub` is still the user, and the zone records your application in `act`.
 
+## Apply an issued credential
+
+```java
+URI resource = URI.create("https://api.example.com/mcp");
+TokenResponse token = exchange.exchangeToken(userAccessToken, resource);
+KeycardHttpTransport transport =
+        CredentialPlacement.applyCredential(token, KeycardHttpTransport.create(), resource);
+TransportResponse response = transport.send(
+        TransportRequest.get(resource, KeycardHttpTransport.DEFAULT_TIMEOUT));
+```
+
+The wrapper places Bearer, Basic, Keycard API key, and Keycard password credentials according to
+the token response. It applies credentials only to the bound origin and checks every redirect.
+By default, only same-origin redirects are allowed. If you supply your own transport, disable its
+automatic redirects so the wrapper can check each hop. Use `CredentialPlacement.placeCredential(token)`
+when you need the validated fields rather than an HTTP transport.
+
 ## Credentials
 
 | Credential | Use it when |
