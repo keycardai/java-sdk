@@ -18,7 +18,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * A stand-in for the Fly Machines API on a Unix socket: records each HTTP/1.1 request and answers
- * with a canned raw response, or holds the connection open without answering.
+ * with a canned raw response, holds the connection open without answering, or accepts and never
+ * reads.
  */
 final class FlyApiStub implements AutoCloseable {
 
@@ -39,11 +40,14 @@ final class FlyApiStub implements AutoCloseable {
     private final ServerSocketChannel server;
     private final Thread thread;
     private final List<Request> requests = new CopyOnWriteArrayList<>();
+    private final List<SocketChannel> held = new CopyOnWriteArrayList<>();
+    private final boolean reads;
     private volatile String response;
 
-    private FlyApiStub(Path socket, String response) throws IOException {
+    private FlyApiStub(Path socket, String response, boolean reads) throws IOException {
         this.socket = socket;
         this.response = response;
+        this.reads = reads;
         this.server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
         server.bind(UnixDomainSocketAddress.of(socket));
         this.thread = new Thread(this::serve, "fly-api-stub");
@@ -57,7 +61,16 @@ final class FlyApiStub implements AutoCloseable {
      */
     static FlyApiStub start(Path socket, String response) {
         try {
-            return new FlyApiStub(socket, response);
+            return new FlyApiStub(socket, response, true);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Starts a stub that accepts every connection and holds it open without reading from it. */
+    static FlyApiStub deaf(Path socket) {
+        try {
+            return new FlyApiStub(socket, null, false);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -80,6 +93,14 @@ final class FlyApiStub implements AutoCloseable {
 
     private void serve() {
         while (server.isOpen()) {
+            if (!reads) {
+                try {
+                    held.add(server.accept());
+                } catch (IOException e) {
+                    return;
+                }
+                continue;
+            }
             try (SocketChannel client = server.accept()) {
                 requests.add(read(client));
                 String answer = response;
@@ -134,6 +155,9 @@ final class FlyApiStub implements AutoCloseable {
     public void close() {
         try {
             server.close();
+            for (SocketChannel client : held) {
+                client.close();
+            }
             Files.deleteIfExists(socket);
         } catch (IOException e) {
             throw new UncheckedIOException(e);

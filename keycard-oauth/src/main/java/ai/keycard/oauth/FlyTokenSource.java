@@ -68,14 +68,22 @@ public final class FlyTokenSource implements IdentityTokenSource {
      *
      * @return the token
      * @throws WorkloadIdentityRuntimeException when the socket can't be reached, the request times
-     *     out, the API answers non-200, or the token is empty; retryable for an unreachable socket,
-     *     a timeout, HTTP 429 and 5xx
+     *     out, the API answers non-200, the token is empty, or the calling thread is interrupted
+     *     (the interrupt flag stays set); retryable for an unreachable socket, a timeout, HTTP 429
+     *     and 5xx
      */
     @Override
     public String identityToken() {
         Response response;
         try {
             response = post(requestBody());
+        } catch (RequestInterruptedException e) {
+            throw new WorkloadIdentityRuntimeException(
+                    "the Fly Machines API request was interrupted",
+                    WorkloadIdentityRuntimeException.SOURCE_FLY,
+                    new NetworkException(
+                            "Fly Machines API request on socket " + socketPath + " was interrupted", e.getCause()),
+                    false);
         } catch (MalformedResponseException e) {
             throw new WorkloadIdentityRuntimeException(
                     "the Fly Machines API returned a malformed response: " + e.getMessage(),
@@ -121,41 +129,58 @@ public final class FlyTokenSource implements IdentityTokenSource {
                 + "Content-Length: " + payload.length + "\r\n"
                 + "Connection: close\r\n\r\n";
         long deadline = System.nanoTime() + timeout.toNanos();
-        try (SocketChannel channel = SocketChannel.open(StandardProtocolFamily.UNIX)) {
-            channel.connect(UnixDomainSocketAddress.of(socketPath));
+        try (SocketChannel channel = SocketChannel.open(StandardProtocolFamily.UNIX);
+                Selector selector = Selector.open()) {
+            channel.configureBlocking(false);
+            SelectionKey key = channel.register(selector, 0);
+            if (!channel.connect(UnixDomainSocketAddress.of(socketPath))) {
+                do {
+                    await(selector, key, SelectionKey.OP_CONNECT, deadline);
+                } while (!channel.finishConnect());
+            }
             ByteBuffer request = ByteBuffer.allocate(head.length() + payload.length);
             request.put(head.getBytes(StandardCharsets.US_ASCII)).put(payload).flip();
             while (request.hasRemaining()) {
-                channel.write(request);
+                if (channel.write(request) == 0) {
+                    await(selector, key, SelectionKey.OP_WRITE, deadline);
+                }
             }
-            return parse(readAll(channel, deadline));
+            return parse(readAll(channel, selector, key, deadline));
         }
     }
 
-    private byte[] readAll(SocketChannel channel, long deadline) throws IOException {
-        channel.configureBlocking(false);
+    private byte[] readAll(SocketChannel channel, Selector selector, SelectionKey key, long deadline)
+            throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteBuffer buffer = ByteBuffer.allocate(8192);
-        try (Selector selector = Selector.open()) {
-            channel.register(selector, SelectionKey.OP_READ);
-            while (true) {
-                long remaining = deadline - System.nanoTime();
-                if (remaining <= 0) {
-                    throw new SocketTimeoutException("no complete response within " + timeout);
-                }
-                if (selector.select(Math.max(1, Duration.ofNanos(remaining).toMillis())) == 0) {
-                    continue;
-                }
-                selector.selectedKeys().clear();
-                int read = channel.read(buffer);
-                if (read < 0) {
-                    return out.toByteArray();
-                }
-                out.write(buffer.array(), 0, buffer.position());
-                buffer.clear();
-                if (out.size() > MAX_RESPONSE_BYTES) {
-                    throw new MalformedResponseException("response exceeds " + MAX_RESPONSE_BYTES + " bytes");
-                }
+        while (true) {
+            await(selector, key, SelectionKey.OP_READ, deadline);
+            int read = channel.read(buffer);
+            if (read < 0) {
+                return out.toByteArray();
+            }
+            out.write(buffer.array(), 0, buffer.position());
+            buffer.clear();
+            if (out.size() > MAX_RESPONSE_BYTES) {
+                throw new MalformedResponseException("response exceeds " + MAX_RESPONSE_BYTES + " bytes");
+            }
+        }
+    }
+
+    private void await(Selector selector, SelectionKey key, int ops, long deadline) throws IOException {
+        key.interestOps(ops);
+        while (true) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new RequestInterruptedException();
+            }
+            long remaining = deadline - System.nanoTime();
+            if (remaining <= 0) {
+                throw new SocketTimeoutException("request not complete within " + timeout);
+            }
+            int ready = selector.select(Math.max(1, Duration.ofNanos(remaining).toMillis()));
+            selector.selectedKeys().clear();
+            if (ready > 0) {
+                return;
             }
         }
     }
@@ -232,7 +257,7 @@ public final class FlyTokenSource implements IdentityTokenSource {
             } catch (NumberFormatException e) {
                 throw new MalformedResponseException("bad chunk size");
             }
-            if (size < 0) {
+            if (size < 0 || size > KeycardHttpTransport.MAX_RESPONSE_BODY_BYTES) {
                 throw new MalformedResponseException("bad chunk size");
             }
             if (size == 0) {
@@ -268,6 +293,15 @@ public final class FlyTokenSource implements IdentityTokenSource {
 
         MalformedResponseException(String message) {
             super(message);
+        }
+    }
+
+    /** The calling thread was interrupted mid-request; the interrupt flag is left set. */
+    private static final class RequestInterruptedException extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        RequestInterruptedException() {
+            super("interrupted", new InterruptedException("Fly Machines API request interrupted"));
         }
     }
 
