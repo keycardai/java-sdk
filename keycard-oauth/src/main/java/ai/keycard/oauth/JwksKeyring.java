@@ -154,13 +154,14 @@ public final class JwksKeyring implements VerificationKeyring {
 
     private PublicKey resolveKey(URI issuer, String kid, @Nullable String algorithm) {
         long started = generation.get();
-        KeyId cacheKey = new KeyId(issuer.toString(), kid, algorithm);
+        String issuerKey = key(issuer);
+        KeyId cacheKey = new KeyId(issuerKey, kid, algorithm);
         Instant now = clock.instant();
         synchronized (keys) {
             CachedKey cached = keys.get(cacheKey);
             if (cached != null
                     && now.isBefore(cached.expiresAt())
-                    && cached.jwksUri().equals(jwksUriByIssuer.get(key(issuer)))) {
+                    && cached.jwksUri().equals(jwksUriByIssuer.get(issuerKey))) {
                 return cached.key();
             }
         }
@@ -199,15 +200,18 @@ public final class JwksKeyring implements VerificationKeyring {
      */
     public void invalidate(URI issuer) {
         generation.incrementAndGet();
-        URI jwksUri = jwksUriByIssuer.remove(key(issuer));
+        String issuerKey = key(issuer);
+        URI jwksUri = jwksUriByIssuer.remove(issuerKey);
         metadata.invalidate(issuer);
         if (jwksUri != null) {
             keySets.remove(jwksUri);
             retries.remove(jwksUri);
             fetches.forget(jwksUri);
-            synchronized (keys) {
-                keys.values().removeIf(cached -> jwksUri.equals(cached.jwksUri()));
-            }
+        }
+        synchronized (keys) {
+            keys.entrySet()
+                    .removeIf(entry -> issuerKey.equals(entry.getKey().issuer())
+                            || entry.getValue().jwksUri().equals(jwksUri));
         }
     }
 

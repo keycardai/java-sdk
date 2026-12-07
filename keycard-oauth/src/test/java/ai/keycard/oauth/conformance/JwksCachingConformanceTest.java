@@ -394,6 +394,37 @@ class JwksCachingConformanceTest {
     }
 
     @Test
+    @DisplayName("invalidating an issuer drops cached keys from its previous JWKS endpoint")
+    void invalidateDropsKeysFromPreviousEndpoint() throws Exception {
+        try (StubZone zone = zone(k1)) {
+            URI issuer = zone.issuer();
+            String alternatePath = "/alternate-jwks";
+            zone.respond("GET", alternatePath, 200, jwks(k2));
+            JwksKeyring keyring = JwksKeyring.builder()
+                    .clock(clock)
+                    .discoveryTtl(Duration.ofMinutes(1))
+                    .build();
+
+            assertThat(keyring.resolve(issuer, "k1", "RS256")).isEqualTo(k1.toRSAPublicKey());
+            zone.respond(
+                    "GET",
+                    StubZone.DISCOVERY_PATH,
+                    200,
+                    "{\"issuer\":\"" + issuer + "\",\"jwks_uri\":\"" + issuer + alternatePath + "\"}");
+            clock.advance(Duration.ofMinutes(2));
+            assertThat(keyring.resolve(issuer, "k2", "RS256")).isEqualTo(k2.toRSAPublicKey());
+
+            keyring.invalidate(URI.create(issuer + "/"));
+            RSAKey replacement =
+                    new RSAKey.Builder(k2.toRSAPublicKey()).keyID("k1").build();
+            zone.serveDiscovery();
+            serveJwks(zone, replacement, k9);
+            assertThat(keyring.resolve(issuer, "k9", "RS256")).isEqualTo(k9.toRSAPublicKey());
+            assertThat(keyring.resolve(issuer, "k1", "RS256")).isEqualTo(replacement.toRSAPublicKey());
+        }
+    }
+
+    @Test
     @DisplayName("row 19: a cooldown of 0 fetches on every unknown-kid lookup")
     void row19() {
         try (StubZone zone = zone(k1)) {
