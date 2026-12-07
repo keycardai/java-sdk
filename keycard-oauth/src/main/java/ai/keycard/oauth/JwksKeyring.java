@@ -158,7 +158,9 @@ public final class JwksKeyring implements VerificationKeyring {
         Instant now = clock.instant();
         synchronized (keys) {
             CachedKey cached = keys.get(cacheKey);
-            if (cached != null && now.isBefore(cached.expiresAt())) {
+            if (cached != null
+                    && now.isBefore(cached.expiresAt())
+                    && cached.jwksUri().equals(jwksUriByIssuer.get(key(issuer)))) {
                 return cached.key();
             }
         }

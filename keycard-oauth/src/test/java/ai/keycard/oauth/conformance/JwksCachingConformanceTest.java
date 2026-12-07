@@ -103,6 +103,44 @@ class JwksCachingConformanceTest {
     }
 
     @Test
+    @DisplayName("a rediscovered JWKS endpoint replaces cached keys from the previous endpoint")
+    void rediscoveredJwksEndpointReplacesCachedKeys() throws Exception {
+        URI issuer = FakeZone.ISSUER;
+        var jwksPath = new AtomicReference<>("/old-jwks");
+        String oldJwks = jwks(k1);
+        RSAKey replacement = new RSAKey.Builder(k2.toRSAPublicKey()).keyID("k1").build();
+        String newJwks = jwks(replacement, k9);
+        KeycardHttpTransport transport = request -> {
+            String path = request.uri().getPath();
+            if (path.startsWith("/.well-known")) {
+                return FakeZone.json(
+                        "{\"issuer\":\"" + issuer + "\",\"jwks_uri\":\"" + issuer + jwksPath.get() + "\"}");
+            }
+            return FakeZone.json(
+                    switch (path) {
+                        case "/old-jwks" -> oldJwks;
+                        case "/new-jwks" -> newJwks;
+                        default -> throw new AssertionError("unexpected request: " + path);
+                    });
+        };
+        JwksKeyring keyring = JwksKeyring.builder()
+                .transport(transport)
+                .clock(clock)
+                .discoveryTtl(Duration.ofMinutes(1))
+                .keyTtl(Duration.ofMinutes(5))
+                .build();
+
+        PublicKey original = keyring.resolve(issuer, "k1", "RS256");
+        assertThat(original).isEqualTo(k1.toRSAPublicKey());
+        jwksPath.set("/new-jwks");
+        clock.advance(Duration.ofMinutes(2));
+
+        assertThat(keyring.resolve(issuer, "k1", "RS256")).isSameAs(original);
+        assertThat(keyring.resolve(issuer, "k9", "RS256")).isEqualTo(k9.toRSAPublicKey());
+        assertThat(keyring.resolve(issuer, "k1", "RS256")).isEqualTo(replacement.toRSAPublicKey());
+    }
+
+    @Test
     @DisplayName("row 3: a lookup after key_ttl fetches the JWKS again")
     void row3() {
         try (StubZone zone = zone(k1)) {
