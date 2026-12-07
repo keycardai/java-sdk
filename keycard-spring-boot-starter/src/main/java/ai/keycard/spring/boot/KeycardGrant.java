@@ -15,11 +15,13 @@ import java.lang.annotation.Target;
  * <pre>{@code
  * @GetMapping("/events")
  * @KeycardGrant(resources = "https://calendar.example", scopes = "calendar.read")
- * List<Event> events(AccessContext access) {
+ * List<Event> events(AccessContext access) throws IOException, InterruptedException {
  *     if (access.hasResourceError("https://calendar.example")) {
  *         return List.of();
  *     }
- *     String token = access.access("https://calendar.example").accessToken();
+ *     HttpResponse<String> response = access.httpClient()
+ *             .send(HttpRequest.newBuilder(URI.create("https://calendar.example/events")).build(),
+ *                     HttpResponse.BodyHandlers.ofString());
  *     ...
  * }
  * }</pre>

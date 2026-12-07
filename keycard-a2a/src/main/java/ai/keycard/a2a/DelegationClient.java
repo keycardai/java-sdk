@@ -1,11 +1,14 @@
 package ai.keycard.a2a;
 
 import ai.keycard.oauth.Credential;
+import ai.keycard.oauth.CredentialPlacementException;
 import ai.keycard.oauth.HttpStatusException;
 import ai.keycard.oauth.KeycardException;
 import ai.keycard.oauth.KeycardHttpTransport;
 import ai.keycard.oauth.ResponseBodyTooLargeException;
 import ai.keycard.oauth.TokenExchangeClient;
+import ai.keycard.oauth.TokenPresentation;
+import ai.keycard.oauth.TokenResponse;
 import ai.keycard.oauth.TransportRequest;
 import ai.keycard.oauth.TransportResponse;
 import com.nimbusds.jose.util.JSONObjectUtils;
@@ -97,7 +100,9 @@ public final class DelegationClient {
      * @throws ai.keycard.oauth.OAuthErrorException when the zone refuses the exchange; the target
      *     isn't called
      * @throws A2aInvocationException when the call fails or the target answers with a JSON-RPC
-     *     error
+     *     error, or when the exchange returns a {@code token_type} other than {@code Bearer}. In
+     *     that case the cause is a {@link CredentialPlacementException} with reason {@code
+     *     unsupported_token_type}, and the target is not called.
      * @throws ResponseBodyTooLargeException when a decoded peer reply exceeds the peer response limit
      * @throws KeycardException for other exchange failures
      */
@@ -109,8 +114,8 @@ public final class DelegationClient {
         String base = ServiceDiscovery.key(target);
         // Resolve and vet the endpoint before exchanging, so a bad card never costs a token.
         URI url = endpoint(target, card, base);
-        String token = exchange.exchangeToken(subjectToken, URI.create(base)).accessToken();
-        return new DelegationResult(wire.decodeResult(call(url, target, token, params)), card);
+        String authorization = bearerAuthorization(exchange.exchangeToken(subjectToken, URI.create(base)), url);
+        return new DelegationResult(wire.decodeResult(call(url, target, authorization, params)), card);
     }
 
     /**
@@ -120,6 +125,45 @@ public final class DelegationClient {
      */
     public String protocolVersion() {
         return wire.version();
+    }
+
+    /**
+     * The {@code Authorization} value for an exchanged token. A target agent accepts the zone's
+     * JWT only as a {@code Bearer} token. This method refuses any other {@code token_type} before
+     * the agent is called.
+     */
+    private static String bearerAuthorization(TokenResponse token, URI url) {
+        if (!isBearer(token.tokenType())) {
+            CredentialPlacementException refused = new CredentialPlacementException(
+                    CredentialPlacementException.Reason.UNSUPPORTED_TOKEN_TYPE,
+                    token.tokenType(),
+                    "an A2A agent accepts only a Bearer token");
+            throw new A2aInvocationException(
+                    "invocation of " + url + " refused: " + refused.getMessage(), refused, false, 0, null);
+        }
+        try {
+            return TokenPresentation.of(token).headers().get("Authorization");
+        } catch (CredentialPlacementException e) {
+            throw new A2aInvocationException("invocation of " + url + " refused: " + e.getMessage(), e, false, 0, null);
+        }
+    }
+
+    /** {@code Bearer}, compared without regard to ASCII case, or empty, which means {@code Bearer}. */
+    private static boolean isBearer(String tokenType) {
+        String bearer = "bearer";
+        if (tokenType.isEmpty()) {
+            return true;
+        }
+        if (tokenType.length() != bearer.length()) {
+            return false;
+        }
+        for (int i = 0; i < bearer.length(); i++) {
+            char c = tokenType.charAt(i);
+            if ((c >= 'A' && c <= 'Z' ? (char) (c + ('a' - 'A')) : c) != bearer.charAt(i)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private URI endpoint(URI target, AgentCard card, String base) {
@@ -184,7 +228,7 @@ public final class DelegationClient {
         }
     }
 
-    private Map<String, Object> call(URI url, URI target, String token, Map<String, Object> params) {
+    private Map<String, Object> call(URI url, URI target, String authorization, Map<String, Object> params) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("jsonrpc", "2.0");
         payload.put("id", UUID.randomUUID().toString());
@@ -193,7 +237,7 @@ public final class DelegationClient {
         TransportRequest request = TransportRequest.post(
                         url, "application/json", JSONObjectUtils.toJSONString(payload), invokeTimeout)
                 .withHeader("Accept", "application/json")
-                .withHeader("Authorization", "Bearer " + token)
+                .withHeader("Authorization", authorization)
                 .withHeader(wire.header(), wire.version());
         TransportResponse response;
         try {

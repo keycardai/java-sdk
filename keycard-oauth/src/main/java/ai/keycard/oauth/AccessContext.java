@@ -1,11 +1,19 @@
 package ai.keycard.oauth;
 
+import ai.keycard.oauth.CredentialPlacementException.Reason;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.http.HttpClient;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -24,8 +32,11 @@ import org.jspecify.annotations.Nullable;
  * String token = access.access("https://ledger.example").accessToken();
  * }</pre>
  *
- * <p>Safe to read from the handler thread while nothing else writes; the mutators are
- * synchronized for grant layers that fill it from several threads.
+ * <p>{@link #httpClient()} sends requests with these tokens, each to the resource it was granted
+ * for.
+ *
+ * <p>Every method is synchronized, so the grant layer, the handler and {@link #httpClient()} can
+ * use one context from several threads.
  */
 public final class AccessContext {
 
@@ -242,6 +253,212 @@ public final class AccessContext {
      */
     public synchronized void setError(KeycardException failure) {
         this.error = Objects.requireNonNull(failure, "failure");
+    }
+
+    /**
+     * An HTTP client that sends each granted token to the resource it was granted for, with {@link
+     * TokenPresentation#defaultAllowHeader(String)} and {@link
+     * TokenPresentation#defaultAllowRedirect(URI, URI)}. {@link #httpClientBuilder()} sets other
+     * rules or a base client.
+     *
+     * <p>For each request, the client:
+     *
+     * <ul>
+     *   <li>throws the {@link ResourceAccessException} {@code global_error} when a context-wide
+     *       error is set, and sends nothing;
+     *   <li>refuses a path with a {@code .} or {@code ..} segment, after one percent-decoding, with
+     *       {@code invalid_path};
+     *   <li>picks the resource with the longest path the request falls under, on the same scheme,
+     *       host and port, among the resources with a token or a recorded error. Two resources with
+     *       that longest path fail with {@code ambiguous_resource};
+     *   <li>sends a request that falls under no resource unchanged;
+     *   <li>otherwise calls {@link #access(String)} when it sends, places the token with {@link
+     *       TokenPresentation#of(TokenResponse, Predicate)}, removes every {@code Authorization}
+     *       header, and replaces each header, query parameter and cookie that has the name of a
+     *       placed field.
+     * </ul>
+     *
+     * <p>The client follows redirects itself, at most 10 for one request. A hop gets the credential
+     * only while every hop stays under the original request's resource. Before it follows a
+     * redirect from a request with the credential, it calls {@code allow_redirect}, and fails with
+     * {@code redirect_refused} when that returns {@code false}. A hop without the credential has
+     * every header, query parameter and cookie with a placed field's name removed, and a hop to
+     * another origin has its {@code Authorization} and {@code Cookie} headers removed. Like {@link
+     * HttpClient.Redirect#NORMAL}, it follows a redirect only when the scheme stays the same or
+     * becomes {@code https}. Otherwise it returns the redirect response.
+     *
+     * <p>The client leaves the placed fields out of the response's {@code Location} header, {@link
+     * java.net.http.HttpResponse#request()}, {@link java.net.http.HttpResponse#uri()} and {@link
+     * java.net.http.HttpResponse#previousResponse()}. It also leaves them out of the response
+     * information a body handler gets and the initiating request a push promise handler gets. On
+     * failure it throws {@link CredentialPlacementException} or {@link ResourceAccessException},
+     * and does not send the hop that failed. Code that knows only {@link HttpClient} can use the
+     * client. It uses tokens set after it was created. It does not open WebSockets.
+     *
+     * @return a client over the JDK {@link HttpClient} that every context shares. That client
+     *     does not follow redirects and connects within {@link
+     *     KeycardHttpTransport#DEFAULT_TIMEOUT}. Closing the returned client does not close it.
+     */
+    public HttpClient httpClient() {
+        return httpClientBuilder().build();
+    }
+
+    /**
+     * Configures the client {@link #httpClient()} returns.
+     *
+     * @return a builder for a client over this context
+     */
+    public HttpClientBuilder httpClientBuilder() {
+        return new HttpClientBuilder(this);
+    }
+
+    /** Configures an {@link AccessContext#httpClient()} client. */
+    public static final class HttpClientBuilder {
+
+        private final AccessContext context;
+        private @Nullable HttpClient baseClient;
+        private Predicate<String> allowHeader = TokenPresentation::defaultAllowHeader;
+        private BiPredicate<URI, URI> allowRedirect = TokenPresentation::defaultAllowRedirect;
+
+        private HttpClientBuilder(AccessContext context) {
+            this.context = context;
+        }
+
+        /**
+         * The JDK client that sends each hop, for a proxy, an SSL context or mTLS. It must use
+         * {@link HttpClient.Redirect#NEVER}. Its cookie handler and authenticator add their own
+         * headers to each hop. Closing the built client does not close it. Without this setting,
+         * the built client uses one JDK client that every context shares.
+         *
+         * @param baseClient the client to send through
+         * @return this builder
+         */
+        public HttpClientBuilder baseClient(HttpClient baseClient) {
+            this.baseClient = Objects.requireNonNull(baseClient, "baseClient");
+            return this;
+        }
+
+        /**
+         * Decides whether a {@code method} may put a value in a header. Call {@link
+         * TokenPresentation#defaultAllowHeader(String)} from a stricter rule to keep refusing the
+         * names it refuses.
+         *
+         * @param allowHeader called with each header name a {@code method} names
+         * @return this builder
+         */
+        public HttpClientBuilder allowHeader(Predicate<String> allowHeader) {
+            this.allowHeader = Objects.requireNonNull(allowHeader, "allowHeader");
+            return this;
+        }
+
+        /**
+         * Decides whether the client may follow a redirect from a request with the credential.
+         * Both URLs leave out placed query parameters.
+         *
+         * @param allowRedirect called with the URL that answered with the redirect and the next
+         *     hop's URL
+         * @return this builder
+         */
+        public HttpClientBuilder allowRedirect(BiPredicate<URI, URI> allowRedirect) {
+            this.allowRedirect = Objects.requireNonNull(allowRedirect, "allowRedirect");
+            return this;
+        }
+
+        /**
+         * Builds the client.
+         *
+         * @return the client
+         * @throws ConfigurationException when the base client follows redirects
+         */
+        public HttpClient build() {
+            HttpClient base = baseClient != null ? baseClient : DefaultBase.CLIENT;
+            return new CredentialHttpClient(context, base, allowHeader, allowRedirect);
+        }
+    }
+
+    /**
+     * The base client of every {@link #httpClient()} built without {@link
+     * HttpClientBuilder#baseClient(HttpClient)}. One client keeps one connection pool and one
+     * selector thread for all contexts. NEVER close it.
+     */
+    private static final class DefaultBase {
+        static final HttpClient CLIENT = HttpClient.newBuilder()
+                .connectTimeout(KeycardHttpTransport.DEFAULT_TIMEOUT)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+    }
+
+    /** The resource a request falls under, and its parsed URL. */
+    record Route(String resource, URI uri) {}
+
+    /**
+     * The resource a request falls under (access-context.md, Matching).
+     *
+     * @return the route, or {@code null} when the request falls under no resource
+     * @throws CredentialPlacementException {@code ambiguous_resource} when two resources have the
+     *     longest path match
+     */
+    synchronized @Nullable Route route(URI request) {
+        String origin = RequestUris.origin(request);
+        if (origin == null) {
+            return null;
+        }
+        String path = RequestUris.normalizePath(Objects.requireNonNullElse(request.getRawPath(), ""));
+        Set<String> resources = new LinkedHashSet<>(tokens.keySet());
+        resources.addAll(resourceErrors.keySet());
+        Route best = null;
+        int bestLength = -1;
+        boolean tied = false;
+        for (String resource : resources) {
+            URI uri;
+            try {
+                uri = new URI(resource);
+            } catch (URISyntaxException e) {
+                continue;
+            }
+            String scheme = uri.getScheme() == null ? "" : Ascii.toLowerCase(uri.getScheme());
+            if (!(scheme.equals("https") || scheme.equals("http")) || !origin.equals(RequestUris.origin(uri))) {
+                continue;
+            }
+            String prefix = RequestUris.normalizePath(Objects.requireNonNullElse(uri.getRawPath(), ""));
+            if (prefix.endsWith("/")) {
+                prefix = prefix.substring(0, prefix.length() - 1);
+            }
+            if (!path.equals(prefix) && !path.startsWith(prefix + "/")) {
+                continue;
+            }
+            if (prefix.length() > bestLength) {
+                best = new Route(resource, uri);
+                bestLength = prefix.length();
+                tied = false;
+            } else if (prefix.length() == bestLength) {
+                tied = true;
+            }
+        }
+        if (tied) {
+            throw new CredentialPlacementException(
+                    Reason.AMBIGUOUS_RESOURCE,
+                    null,
+                    "more than one resource has the longest path match for a request to "
+                            + RequestUris.displayOrigin(request));
+        }
+        return best;
+    }
+
+    /**
+     * Throws when a context-wide error is set. {@link #httpClient()} checks this for every request,
+     * whether or not it falls under a resource.
+     */
+    synchronized void requireNoGlobalError(URI request) {
+        if (error != null) {
+            String origin = RequestUris.displayOrigin(request);
+            throw new ResourceAccessException(
+                    "request to " + origin + " refused: a context-wide error is set",
+                    origin,
+                    ResourceAccessException.ErrorType.GLOBAL_ERROR,
+                    List.of(),
+                    error);
+        }
     }
 
     /**

@@ -520,6 +520,50 @@ class ClientCredentialsConformanceTest {
         assertThat(timeouts).containsExactly(Duration.ofSeconds(4), Duration.ofSeconds(4));
     }
 
+    @Test
+    @DisplayName("row 5a: a Keycard-API-Key response keeps token_type and method as received")
+    void row5a() {
+        TokenResponse token = requestToken("{\"access_token\":\"k\",\"token_type\":\"Keycard-API-Key\","
+                + "\"method\":{\"in\":\"header\",\"name\":\"X-API-Key\"}}");
+
+        assertThat(token.tokenType()).isEqualTo("Keycard-API-Key");
+        assertThat(token.method()).isEqualTo(Map.of("in", "header", "name", "X-API-Key"));
+    }
+
+    @Test
+    @DisplayName("row 5b: a Keycard-Password response keeps token_type, username and method as received")
+    void row5b() {
+        TokenResponse token = requestToken("{\"access_token\":\"pw\",\"token_type\":\"Keycard-Password\","
+                + "\"username\":\"client-id\",\"method\":{\"username\":{\"in\":\"header\",\"name\":\"X-User\"},"
+                + "\"password\":{\"in\":\"query\",\"name\":\"secret\"}}}");
+
+        assertThat(token.tokenType()).isEqualTo("Keycard-Password");
+        assertThat(token.username()).isEqualTo("client-id");
+        assertThat(token.method())
+                .isEqualTo(Map.of(
+                        "username", Map.of("in", "header", "name", "X-User"),
+                        "password", Map.of("in", "query", "name", "secret")));
+        assertThat(token.toString()).doesNotContain("client-id");
+    }
+
+    @Test
+    @DisplayName("row 5c: a Basic response keeps token_type and user_id")
+    void row5c() {
+        TokenResponse token =
+                requestToken("{\"access_token\":\"pw\",\"token_type\":\"Basic\",\"user_id\":\"svc-user\"}");
+
+        assertThat(token.tokenType()).isEqualTo("Basic");
+        assertThat(token.userId()).isEqualTo("svc-user");
+        assertThat(token.toString()).doesNotContain("svc-user");
+    }
+
+    private TokenResponse requestToken(String body) {
+        try (StubZone zone = StubZone.start().serveDiscovery()) {
+            zone.respond("POST", StubZone.TOKEN_PATH, 200, body);
+            return client(zone).requestToken();
+        }
+    }
+
     private StubZone zone() {
         StubZone zone = StubZone.start().serveDiscovery();
         zone.respond("POST", StubZone.TOKEN_PATH, 200, TOKEN_JSON);
