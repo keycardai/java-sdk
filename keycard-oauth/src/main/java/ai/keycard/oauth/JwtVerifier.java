@@ -9,7 +9,7 @@ import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import com.nimbusds.jwt.SignedJWT;
 import java.net.URI;
-import java.security.GeneralSecurityException;
+import java.security.InvalidKeyException;
 import java.security.PublicKey;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
@@ -49,7 +49,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class JwtVerifier {
 
-    /** The algorithms this verifier implements. ML-DSA requires a compatible JCA provider. */
+    /** The algorithms this verifier implements. */
     public static final Set<String> SUPPORTED_ALGORITHMS =
             Set.of("RS256", "ES256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87");
 
@@ -174,7 +174,7 @@ public final class JwtVerifier {
             if (!verified) {
                 throw new InvalidTokenException("signature does not verify");
             }
-        } catch (ParseException | JOSEException | GeneralSecurityException | IllegalArgumentException e) {
+        } catch (ParseException | JOSEException | InvalidKeyException | IllegalArgumentException e) {
             throw new InvalidTokenException("signature does not verify: " + e.getMessage(), e);
         }
         return Collections.unmodifiableMap(claims);
@@ -263,12 +263,11 @@ public final class JwtVerifier {
 
         /**
          * Allowed {@code alg} values. Defaults to {@code RS256}; {@code none} is always rejected.
-         * Opting into ML-DSA requires a JCA provider with support for the requested parameter set
-         * (available in the JDK starting with Java 24).
+         * ES256 and ML-DSA are opt-in.
          *
          * @param algorithms values from {@link #SUPPORTED_ALGORITHMS}
          * @return this builder
-         * @throws ConfigurationException for an algorithm the verifier or Java runtime doesn't support
+         * @throws ConfigurationException for an algorithm this verifier doesn't implement
          */
         public Builder algorithms(String... algorithms) {
             Set<String> values = Set.copyOf(new LinkedHashSet<>(List.of(algorithms)));
@@ -279,10 +278,6 @@ public final class JwtVerifier {
                 if (!SUPPORTED_ALGORITHMS.contains(value)) {
                     throw new ConfigurationException(
                             "algorithm " + value + " is not supported; use one of " + SUPPORTED_ALGORITHMS);
-                }
-                MlDsa mlDsa = MlDsa.forAlgorithm(value);
-                if (mlDsa != null) {
-                    mlDsa.requireSupport();
                 }
             }
             this.algorithms = values;

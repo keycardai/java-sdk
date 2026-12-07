@@ -9,7 +9,6 @@ import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.RSAKey;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.security.GeneralSecurityException;
 import java.security.PublicKey;
 import java.text.ParseException;
 import java.time.Clock;
@@ -318,15 +317,14 @@ public final class JwksKeyring implements VerificationKeyring {
                 if (key != null) {
                     usable.add(key);
                 }
-            } catch (ParseException | JOSEException | GeneralSecurityException | RuntimeException e) {
+            } catch (ParseException | JOSEException | RuntimeException e) {
                 // Skipped: RFC 7517 §5 says to ignore keys with missing or invalid members.
             }
         }
         return List.copyOf(usable);
     }
 
-    private static @Nullable VerificationKey parseKey(Map<?, ?> raw)
-            throws ParseException, JOSEException, GeneralSecurityException {
+    private static @Nullable VerificationKey parseKey(Map<?, ?> raw) throws ParseException, JOSEException {
         if (!(raw.get("kid") instanceof String kid)) {
             return null;
         }

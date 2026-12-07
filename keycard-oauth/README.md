@@ -4,7 +4,7 @@ OAuth 2.0 for Keycard zones: token exchange (RFC 8693), client credentials, auth
 with PKCE and refresh, token revocation (RFC 7009), token introspection (RFC 7662), the device
 authorization grant (RFC 8628), dynamic client registration (RFC 7591), discovery (RFC 8414),
 UserInfo, JWT signing and verification with a cached JWKS keyring, and the `AccessContext` that
-holds per-resource results. Its only runtime dependency is Nimbus JOSE + JWT.
+holds per-resource results. Its runtime dependencies are Nimbus JOSE + JWT and Bouncy Castle.
 
 ```kotlin
 implementation("ai.keycard:keycard-oauth:0.1.0")
@@ -42,8 +42,8 @@ AccessToken caller = verifier.verifyToken(bearerToken);   // throws InvalidToken
 
 Verification defaults to `RS256`. Pass the full allowlist to `algorithms(...)` to opt into
 `ES256` or `ML-DSA-44`, `ML-DSA-65`, and `ML-DSA-87`, retaining `RS256` if needed.
-ML-DSA requires a JCA provider that supports the requested algorithm (included in JDK 24
-and newer). The SDK rejects unsupported ML-DSA configurations before verifying any token.
+ML-DSA works on Java 17 and newer through Bouncy Castle's lightweight API without
+registering a JCA provider.
 
 For a servlet application, `keycard-mcp` wraps this in a filter; for Spring Boot,
 `keycard-spring-boot-starter` plugs it into Spring Security.

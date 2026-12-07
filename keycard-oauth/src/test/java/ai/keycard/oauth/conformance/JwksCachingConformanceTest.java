@@ -26,7 +26,6 @@ import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import java.net.ConnectException;
 import java.net.URI;
-import java.security.KeyFactory;
 import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -461,7 +460,6 @@ class JwksCachingConformanceTest {
     @Test
     @DisplayName("row 23b: RSA and ML-DSA tokens sharing a kid verify with one fetch")
     void row23b() throws Exception {
-        MlDsaVectors.assumeSupported(ML_DSA_44);
         String kid = MlDsaVectors.kid(ML_DSA_44);
         Map<String, Object> rsa = new LinkedHashMap<>(k1.toPublicJWK().toJSONObject());
         rsa.put("kid", kid);
@@ -484,7 +482,6 @@ class JwksCachingConformanceTest {
     @Test
     @DisplayName("row 23c: an algorithm mismatch for a known kid does not refetch a fresh key set")
     void row23c() {
-        MlDsaVectors.assumeSupported(ML_DSA_44);
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("GET", StubZone.JWKS_PATH, 200, rawJwks(List.of(MlDsaVectors.jwk(ML_DSA_44))));
             JwksKeyring keyring = keyring(zone);
@@ -517,13 +514,12 @@ class JwksCachingConformanceTest {
     @ParameterizedTest
     @ValueSource(strings = {ML_DSA_44, ML_DSA_65, ML_DSA_87})
     @DisplayName("row 24: each valid public AKP vector imports under its declared algorithm")
-    void row24(String algorithm) throws Exception {
-        MlDsaVectors.assumeSupported(algorithm);
+    void row24(String algorithm) {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("GET", StubZone.JWKS_PATH, 200, jwksWith(k1, List.of(MlDsaVectors.jwk(algorithm))));
             PublicKey key = keyring(zone).resolve(zone.issuer(), MlDsaVectors.kid(algorithm), algorithm);
 
-            assertThat(KeyFactory.getInstance(algorithm).translateKey(key)).isEqualTo(key);
+            assertThat(key.getAlgorithm()).isEqualTo(algorithm);
         }
     }
 

@@ -5,7 +5,6 @@ import static ai.keycard.oauth.conformance.MlDsaVectors.ML_DSA_65;
 import static ai.keycard.oauth.conformance.MlDsaVectors.ML_DSA_87;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import ai.keycard.oauth.ConfigurationException;
 import ai.keycard.oauth.InvalidTokenException;
@@ -265,7 +264,6 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     private static void verifyVector(String algorithm) {
-        MlDsaVectors.assumeSupported(algorithm);
         assertThat(vectorVerifier()
                         .algorithms(algorithm)
                         .keyring(MlDsaVectors.keyring(algorithm))
@@ -277,7 +275,6 @@ class JwtSigningAndVerificationConformanceTest {
     @Test
     @DisplayName("row 18: an ML-DSA signature with a bit flipped is invalid")
     void row18() {
-        MlDsaVectors.assumeSupported(ML_DSA_65);
         String[] parts = MlDsaVectors.token(ML_DSA_65).split("\\.");
         byte[] signature = new Base64URL(parts[2]).decode();
         signature[0] ^= 1;
@@ -294,8 +291,6 @@ class JwtSigningAndVerificationConformanceTest {
     @Test
     @DisplayName("row 19: the resolved ML-DSA key must match the token's algorithm")
     void row19() {
-        MlDsaVectors.assumeSupported(ML_DSA_44);
-        MlDsaVectors.assumeSupported(ML_DSA_65);
         PublicKey wrong =
                 MlDsaVectors.keyring(ML_DSA_44).resolve(MlDsaVectors.ISSUER, MlDsaVectors.kid(ML_DSA_44), ML_DSA_44);
         JwtVerifier verifier = vectorVerifier()
@@ -353,16 +348,6 @@ class JwtSigningAndVerificationConformanceTest {
 
             assertThat(verifier.verify(token)).containsEntry("sub", "user-1");
         }
-    }
-
-    @Test
-    @DisplayName("construction: opting into ML-DSA without runtime support is a configuration error")
-    void unsupportedMlDsaRuntime() {
-        assumeFalse(MlDsaVectors.supported(ML_DSA_65));
-
-        assertThatThrownBy(() -> vectorVerifier().algorithms(ML_DSA_65).build())
-                .isInstanceOf(ConfigurationException.class)
-                .hasMessageContaining("ML-DSA-65 is not supported by this Java runtime");
     }
 
     private static JwtVerifier.Builder vectorVerifier() {

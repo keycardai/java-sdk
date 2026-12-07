@@ -1,7 +1,5 @@
 package ai.keycard.oauth.conformance;
 
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
-
 import ai.keycard.oauth.JwksKeyring;
 import ai.keycard.oauth.TransportResponse;
 import com.nimbusds.jose.util.Base64URL;
@@ -10,9 +8,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.security.KeyFactory;
-import java.security.NoSuchAlgorithmException;
-import java.security.Signature;
 import java.text.ParseException;
 import java.time.Clock;
 import java.time.Instant;
@@ -34,20 +29,6 @@ final class MlDsaVectors {
     static final String ML_DSA_87 = "ML-DSA-87";
 
     private MlDsaVectors() {}
-
-    static void assumeSupported(String algorithm) {
-        assumeTrue(supported(algorithm), () -> algorithm + " is not supported by this JCA runtime");
-    }
-
-    static boolean supported(String algorithm) {
-        try {
-            KeyFactory.getInstance(algorithm);
-            Signature.getInstance(algorithm);
-            return true;
-        } catch (NoSuchAlgorithmException e) {
-            return false;
-        }
-    }
 
     static Map<String, Object> jwk(String algorithm) {
         return object(object(VECTORS, algorithm), "jwk");

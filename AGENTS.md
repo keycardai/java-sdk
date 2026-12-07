@@ -8,14 +8,14 @@ The Keycard Java SDK: a Gradle multi-module build (Kotlin DSL) publishing to Mav
 
 | Module | Package | What it is | Depends on |
 | --- | --- | --- | --- |
-| `keycard-oauth` | `ai.keycard.oauth` | OAuth 2.0 for Keycard zones: token exchange, client credentials, auth code + PKCE, device grant, DCR, discovery, UserInfo, credentials, JWT/JWKS verification, AccessContext. Only runtime dep: Nimbus JOSE + JWT. | none |
+| `keycard-oauth` | `ai.keycard.oauth` | OAuth 2.0 for Keycard zones: token exchange, client credentials, auth code + PKCE, device grant, DCR, discovery, UserInfo, credentials, JWT/JWKS verification, AccessContext. Runtime deps: Nimbus JOSE + JWT and Bouncy Castle. | none |
 | `keycard-spiffe` | `ai.keycard.spiffe` | SPIFFE JWT-SVID workload identity source (Preview). Separate so `keycard-oauth` never pulls in gRPC. | oauth |
 | `keycard-mcp` | `ai.keycard.mcp` | MCP server auth on Jakarta Servlet 6.0: bearer filter, metadata servlets, grant filter. Servlet API is `compileOnlyApi`, rewritten to `provided` in the POM. | oauth |
 | `keycard-spring-boot-starter` | `ai.keycard.spring.boot` | Spring Boot 4 auto-configuration on Spring Security's resource server, `@KeycardGrant` | mcp |
 | `keycard-a2a` | `ai.keycard.a2a` | Agent-to-agent delegation over A2A 1.0 | oauth |
 | `keycard-bom` | | `java-platform` BOM pinning every module to one version | all |
 
-- Dependency direction: everything builds on `keycard-oauth`. Keep its runtime deps to Nimbus only (no Jackson; see `docs/idiom-profile.md`, JSON).
+- Dependency direction: everything builds on `keycard-oauth`. Keep its runtime deps to Nimbus and Bouncy Castle's lightweight ML-DSA implementation (no Jackson; see `docs/idiom-profile.md`, JSON).
 - New modules must be added to `settings.gradle.kts` and to `keycard-bom`'s constraints.
 - `build-logic/` holds the convention plugins every module applies instead of configuring itself:
   - `keycard.java-library`: `--release 17`, `-Xlint:all -Werror -parameters`, Javadoc `-Xdoclint:all -Werror`, JSpecify as `api`, JUnit Jupiter + AssertJ for tests, Spotless with palantir-java-format, `Automatic-Module-Name` = `ai.keycard.<module>`, LICENSE in every jar.
