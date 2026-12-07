@@ -253,7 +253,8 @@ public final class TokenVerifier {
         }
 
         /**
-         * Allowed algorithms. Defaults to {@code RS256}.
+         * Allowed algorithms. Defaults to {@code RS256}. Opting into ML-DSA requires a JCA
+         * provider supporting the requested parameter set (included in JDK 24 and newer).
          *
          * @param algorithms values from {@link JwtVerifier#SUPPORTED_ALGORITHMS}
          * @return this builder

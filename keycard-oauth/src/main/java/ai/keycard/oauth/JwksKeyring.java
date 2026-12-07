@@ -2,19 +2,22 @@ package ai.keycard.oauth;
 
 import com.nimbusds.jose.Algorithm;
 import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.JWK;
-import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.RSAKey;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.security.GeneralSecurityException;
 import java.security.PublicKey;
 import java.text.ParseException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -62,11 +65,11 @@ public final class JwksKeyring implements VerificationKeyring {
     private final MetadataRetry.Cache<URI> retries = new MetadataRetry.Cache<>();
     private final LongSupplier retryTicker;
     private final ConcurrentHashMap<String, URI> jwksUriByIssuer = new ConcurrentHashMap<>();
-    private final Map<String, CachedKey> keys = new LinkedHashMap<>(16, 0.75f, true) {
+    private final Map<KeyId, CachedKey> keys = new LinkedHashMap<>(16, 0.75f, true) {
         private static final long serialVersionUID = 1L;
 
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, CachedKey> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<KeyId, CachedKey> eldest) {
             return size() > MAX_KEYS;
         }
     };
@@ -118,7 +121,7 @@ public final class JwksKeyring implements VerificationKeyring {
     }
 
     /**
-     * Resolves the key for {@code (issuer, kid)}.
+     * Resolves the first usable RSA or EC key for {@code (issuer, kid)}.
      *
      * @param issuer the token's issuer, already checked against the verifier's trusted set
      * @param kid the token header's key id
@@ -130,8 +133,29 @@ public final class JwksKeyring implements VerificationKeyring {
      */
     @Override
     public PublicKey resolve(URI issuer, String kid) {
-        URI jwksUri = jwksUri(issuer);
-        String cacheKey = jwksUri + "#" + kid;
+        return resolveKey(issuer, kid, null);
+    }
+
+    /**
+     * Resolves the first usable key for {@code (issuer, kid, algorithm)}.
+     *
+     * @param issuer the token's issuer, already checked against the verifier's trusted set
+     * @param kid the token header's key id
+     * @param algorithm the token header's algorithm
+     * @return the public key
+     * @throws JwksException.Discovery when discovery fails or has no {@code jwks_uri}
+     * @throws JwksException.UriValidation when the {@code jwks_uri} is cross-origin
+     * @throws JwksException.Fetch when the key set can't be fetched or parsed
+     * @throws JwksException.KeyNotFound when no key matches the requested {@code kid} and algorithm
+     */
+    @Override
+    public PublicKey resolve(URI issuer, String kid, String algorithm) {
+        return resolveKey(issuer, kid, Objects.requireNonNull(algorithm, "algorithm"));
+    }
+
+    private PublicKey resolveKey(URI issuer, String kid, @Nullable String algorithm) {
+        long started = generation.get();
+        KeyId cacheKey = new KeyId(issuer.toString(), kid, algorithm);
         Instant now = clock.instant();
         synchronized (keys) {
             CachedKey cached = keys.get(cacheKey);
@@ -140,9 +164,10 @@ public final class JwksKeyring implements VerificationKeyring {
             }
         }
 
+        URI jwksUri = jwksUri(issuer);
         KeySet set = keySets.get(jwksUri);
         boolean fresh = set != null && now.isBefore(set.fetchedAt().plus(keyTtl));
-        if (!fresh || (set.find(kid) == null && cooldownPassed(set, now))) {
+        if (!fresh || (!set.contains(kid) && cooldownPassed(set, now))) {
             KeySet stale = set;
             try {
                 set = fetches.run(jwksUri, () -> fetchUnlessNewer(jwksUri, stale), "the JWKS at " + jwksUri);
@@ -153,13 +178,14 @@ public final class JwksKeyring implements VerificationKeyring {
             }
         }
 
-        JWK jwk = set.find(kid);
-        if (jwk == null) {
+        PublicKey key = set.find(kid, algorithm);
+        if (key == null) {
             throw new JwksException.KeyNotFound("no key with kid " + kid + " in the JWKS for " + issuer);
         }
-        PublicKey key = toPublicKey(jwk, kid);
         synchronized (keys) {
-            keys.put(cacheKey, new CachedKey(key, set.fetchedAt().plus(keyTtl)));
+            if (generation.get() == started) {
+                keys.put(cacheKey, new CachedKey(key, jwksUri, set.fetchedAt().plus(keyTtl)));
+            }
         }
         return key;
     }
@@ -178,9 +204,8 @@ public final class JwksKeyring implements VerificationKeyring {
             keySets.remove(jwksUri);
             retries.remove(jwksUri);
             fetches.forget(jwksUri);
-            String prefix = jwksUri + "#";
             synchronized (keys) {
-                keys.keySet().removeIf(k -> k.startsWith(prefix));
+                keys.values().removeIf(cached -> jwksUri.equals(cached.jwksUri()));
             }
         }
     }
@@ -273,57 +298,66 @@ public final class JwksKeyring implements VerificationKeyring {
      * Parses the key set entry by entry, skipping keys that are malformed or unusable (RFC 7517
      * §5), so one bad entry doesn't stop every token from verifying.
      */
-    static JWKSet parseKeySet(URI jwksUri, String body) {
+    private static List<VerificationKey> parseKeySet(URI jwksUri, String body) {
         Map<String, Object> document;
         try {
             document = com.nimbusds.jose.util.JSONObjectUtils.parse(body);
         } catch (ParseException e) {
             throw new JwksException.Fetch("the JWKS at " + jwksUri + " is not a key set", e, false);
         }
-        if (document == null || !(document.get("keys") instanceof java.util.List<?> entries)) {
+        if (document == null || !(document.get("keys") instanceof List<?> entries)) {
             throw new JwksException.Fetch("the JWKS at " + jwksUri + " is not a key set", null, false);
         }
-        java.util.List<JWK> usable = new java.util.ArrayList<>();
+        List<VerificationKey> usable = new ArrayList<>();
         for (Object entry : entries) {
             if (!(entry instanceof Map<?, ?> raw)) {
                 continue;
             }
             try {
-                @SuppressWarnings("unchecked")
-                JWK jwk = JWK.parse((Map<String, Object>) raw);
-                Algorithm alg = jwk.getAlgorithm();
-                KeyUse use = jwk.getKeyUse();
-                if ((alg != null && !JwtVerifier.SUPPORTED_ALGORITHMS.contains(alg.getName()))
-                        || (use != null && !KeyUse.SIGNATURE.equals(use))) {
-                    continue;
+                VerificationKey key = parseKey(raw);
+                if (key != null) {
+                    usable.add(key);
                 }
-                if (jwk instanceof RSAKey rsa) {
-                    rsa.toRSAPublicKey();
-                } else if (jwk instanceof ECKey ec) {
-                    ec.toECPublicKey();
-                } else {
-                    continue;
-                }
-                usable.add(jwk);
-            } catch (ParseException | JOSEException | RuntimeException e) {
+            } catch (ParseException | JOSEException | GeneralSecurityException | RuntimeException e) {
                 // Skipped: RFC 7517 §5 says to ignore keys with missing or invalid members.
             }
         }
-        return new JWKSet(usable);
+        return List.copyOf(usable);
     }
 
-    private static PublicKey toPublicKey(JWK jwk, String kid) {
-        try {
-            if (jwk instanceof RSAKey rsa) {
-                return rsa.toRSAPublicKey();
-            }
-            if (jwk instanceof ECKey ec) {
-                return ec.toECPublicKey();
-            }
-        } catch (JOSEException e) {
-            throw new JwksException.Fetch("key " + kid + " in the JWKS is malformed", e, false);
+    private static @Nullable VerificationKey parseKey(Map<?, ?> raw)
+            throws ParseException, JOSEException, GeneralSecurityException {
+        if (!(raw.get("kid") instanceof String kid)) {
+            return null;
         }
-        throw new JwksException.KeyNotFound("key " + kid + " is a " + jwk.getKeyType() + " key, not RSA or EC");
+        if ("AKP".equals(raw.get("kty"))) {
+            if (!(raw.get("alg") instanceof String algorithm)
+                    || !(raw.get("pub") instanceof String pub)
+                    || raw.containsKey("priv")
+                    || (raw.containsKey("use") && !"sig".equals(raw.get("use")))) {
+                return null;
+            }
+            MlDsa mlDsa = MlDsa.forAlgorithm(algorithm);
+            return mlDsa == null ? null : new VerificationKey(kid, algorithm, mlDsa.importKey(pub), false);
+        }
+
+        @SuppressWarnings("unchecked")
+        JWK jwk = JWK.parse((Map<String, Object>) raw);
+        KeyUse use = jwk.getKeyUse();
+        if (use != null && !KeyUse.SIGNATURE.equals(use)) {
+            return null;
+        }
+        Algorithm declared = jwk.getAlgorithm();
+        if (jwk instanceof RSAKey rsa && (declared == null || "RS256".equals(declared.getName()))) {
+            return new VerificationKey(kid, "RS256", rsa.toRSAPublicKey(), true);
+        }
+        if (jwk instanceof ECKey ec) {
+            String algorithm = Curve.P_256.equals(ec.getCurve()) ? "ES256" : null;
+            if (declared == null || declared.getName().equals(algorithm)) {
+                return new VerificationKey(kid, algorithm, ec.toECPublicKey(), true);
+            }
+        }
+        return null;
     }
 
     static boolean sameOrigin(URI a, URI b) {
@@ -347,21 +381,30 @@ public final class JwksKeyring implements VerificationKeyring {
         return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
     }
 
-    private record KeySet(JWKSet set, Instant fetchedAt) {
+    private record KeySet(List<VerificationKey> entries, Instant fetchedAt) {
 
-        /** The first key with this kid usable for signatures; another key sharing the kid doesn't hide it. */
+        boolean contains(String kid) {
+            return entries.stream().anyMatch(entry -> kid.equals(entry.kid()));
+        }
+
         @Nullable
-        JWK find(String kid) {
-            for (JWK jwk : set.getKeys()) {
-                if (kid.equals(jwk.getKeyID())) {
-                    return jwk;
+        PublicKey find(String kid, @Nullable String algorithm) {
+            for (VerificationKey entry : entries) {
+                if (kid.equals(entry.kid())
+                        && (algorithm == null ? entry.classical() : algorithm.equals(entry.algorithm()))) {
+                    return entry.key();
                 }
             }
             return null;
         }
     }
 
-    private record CachedKey(PublicKey key, Instant expiresAt) {}
+    private record VerificationKey(String kid, @Nullable String algorithm, PublicKey key, boolean classical) {}
+
+    private record KeyId(
+            String issuer, String kid, @Nullable String algorithm) {}
+
+    private record CachedKey(PublicKey key, URI jwksUri, Instant expiresAt) {}
 
     /** Configures a {@link JwksKeyring}. */
     public static final class Builder {

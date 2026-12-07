@@ -1,21 +1,32 @@
 package ai.keycard.oauth.conformance;
 
+import static ai.keycard.oauth.conformance.MlDsaVectors.ML_DSA_44;
+import static ai.keycard.oauth.conformance.MlDsaVectors.ML_DSA_65;
+import static ai.keycard.oauth.conformance.MlDsaVectors.ML_DSA_87;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import ai.keycard.oauth.ConfigurationException;
 import ai.keycard.oauth.InvalidTokenException;
 import ai.keycard.oauth.JwksException;
+import ai.keycard.oauth.JwksKeyring;
 import ai.keycard.oauth.JwtSigner;
 import ai.keycard.oauth.JwtVerifier;
 import ai.keycard.oauth.SigningKey;
 import ai.keycard.oauth.VerificationKeyring;
+import ai.keycard.oauth.testing.StubZone;
 import ai.keycard.oauth.testing.TestClock;
+import com.nimbusds.jose.jwk.Curve;
+import com.nimbusds.jose.jwk.ECKey;
+import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import java.net.URI;
+import java.security.PublicKey;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,7 +36,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** jwt-signing-and-verification.md (spec-version 1), Unit Tests table. */
+/** jwt-signing-and-verification.md (spec-version 2), Unit Tests table. */
 class JwtSigningAndVerificationConformanceTest {
 
     private static final URI ISSUER = URI.create("https://acme.keycard.cloud");
@@ -233,6 +244,131 @@ class JwtSigningAndVerificationConformanceTest {
                 .isInstanceOfSatisfying(
                         JwksException.Fetch.class,
                         e -> assertThat(e.retryable()).isTrue());
+    }
+
+    @Test
+    @DisplayName("row 17a: an allowed ML-DSA-44 vector verifies")
+    void row17a() {
+        verifyVector(ML_DSA_44);
+    }
+
+    @Test
+    @DisplayName("row 17b: an allowed ML-DSA-65 vector verifies")
+    void row17b() {
+        verifyVector(ML_DSA_65);
+    }
+
+    @Test
+    @DisplayName("row 17c: an allowed ML-DSA-87 vector verifies")
+    void row17c() {
+        verifyVector(ML_DSA_87);
+    }
+
+    private static void verifyVector(String algorithm) {
+        MlDsaVectors.assumeSupported(algorithm);
+        assertThat(vectorVerifier()
+                        .algorithms(algorithm)
+                        .keyring(MlDsaVectors.keyring(algorithm))
+                        .build()
+                        .verify(MlDsaVectors.token(algorithm)))
+                .isEqualTo(MlDsaVectors.claims());
+    }
+
+    @Test
+    @DisplayName("row 18: an ML-DSA signature with a bit flipped is invalid")
+    void row18() {
+        MlDsaVectors.assumeSupported(ML_DSA_65);
+        String[] parts = MlDsaVectors.token(ML_DSA_65).split("\\.");
+        byte[] signature = new Base64URL(parts[2]).decode();
+        signature[0] ^= 1;
+        JwtVerifier verifier = vectorVerifier()
+                .algorithms(ML_DSA_65)
+                .keyring(MlDsaVectors.keyring(ML_DSA_65))
+                .build();
+
+        assertThatThrownBy(() -> verifier.verify(parts[0] + "." + parts[1] + "." + Base64URL.encode(signature)))
+                .isInstanceOf(InvalidTokenException.class)
+                .hasMessageContaining("signature does not verify");
+    }
+
+    @Test
+    @DisplayName("row 19: the resolved ML-DSA key must match the token's algorithm")
+    void row19() {
+        MlDsaVectors.assumeSupported(ML_DSA_44);
+        MlDsaVectors.assumeSupported(ML_DSA_65);
+        PublicKey wrong =
+                MlDsaVectors.keyring(ML_DSA_44).resolve(MlDsaVectors.ISSUER, MlDsaVectors.kid(ML_DSA_44), ML_DSA_44);
+        JwtVerifier verifier = vectorVerifier()
+                .algorithms(ML_DSA_44, ML_DSA_65)
+                .keyring(new VerificationKeyring() {
+                    @Override
+                    public PublicKey resolve(URI issuer, String kid) {
+                        throw new AssertionError("expected the algorithm-aware lookup");
+                    }
+
+                    @Override
+                    public PublicKey resolve(URI issuer, String kid, String algorithm) {
+                        assertThat(issuer).isEqualTo(MlDsaVectors.ISSUER);
+                        assertThat(kid).isEqualTo(MlDsaVectors.kid(ML_DSA_65));
+                        assertThat(algorithm).isEqualTo(ML_DSA_65);
+                        lookups.incrementAndGet();
+                        return wrong;
+                    }
+                })
+                .build();
+
+        assertThatThrownBy(() -> verifier.verify(MlDsaVectors.token(ML_DSA_65)))
+                .isInstanceOf(InvalidTokenException.class)
+                .hasCauseInstanceOf(java.security.InvalidKeyException.class);
+        assertThat(lookups).hasValue(1);
+    }
+
+    @Test
+    @DisplayName("row 20: the default allowlist rejects ML-DSA before resolving a key")
+    void row20() {
+        JwtVerifier verifier = vectorVerifier().keyring(keyring()).build();
+        assertThatThrownBy(() -> verifier.verify(MlDsaVectors.token(ML_DSA_65)))
+                .isInstanceOf(InvalidTokenException.class)
+                .hasMessageContaining("is not allowed");
+        assertThat(lookups).hasValue(0);
+    }
+
+    @Test
+    @DisplayName("row 21: an allowed ES256 token verifies with a P-256 key")
+    void row21() throws Exception {
+        ECKey ec = new ECKeyGenerator(Curve.P_256).keyID("k1").generate();
+        ECKey p384 = new ECKeyGenerator(Curve.P_384).keyID("k1").generate();
+        try (StubZone zone = StubZone.start().serveDiscovery()) {
+            String jwks = new JWKSet(List.of(p384.toPublicJWK(), ec.toPublicJWK())).toString();
+            zone.respond("GET", StubZone.JWKS_PATH, 200, jwks);
+            Map<String, Object> claims = validClaims();
+            claims.put("iss", zone.issuer().toString());
+            String token = JwtSigner.of(new SigningKey(ec.toECPrivateKey(), "k1", zone.issuer()))
+                    .sign(claims);
+            JwtVerifier verifier = JwtVerifier.builder(zone.issuer())
+                    .clock(clock)
+                    .algorithms("ES256")
+                    .keyring(JwksKeyring.builder().clock(clock).build())
+                    .build();
+
+            assertThat(verifier.verify(token)).containsEntry("sub", "user-1");
+        }
+    }
+
+    @Test
+    @DisplayName("construction: opting into ML-DSA without runtime support is a configuration error")
+    void unsupportedMlDsaRuntime() {
+        assumeFalse(MlDsaVectors.supported(ML_DSA_65));
+
+        assertThatThrownBy(() -> vectorVerifier().algorithms(ML_DSA_65).build())
+                .isInstanceOf(ConfigurationException.class)
+                .hasMessageContaining("ML-DSA-65 is not supported by this Java runtime");
+    }
+
+    private static JwtVerifier.Builder vectorVerifier() {
+        return JwtVerifier.builder(MlDsaVectors.ISSUER)
+                .audiences(MlDsaVectors.AUDIENCE)
+                .clock(MlDsaVectors.CLOCK);
     }
 
     @Test

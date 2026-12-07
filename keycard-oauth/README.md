@@ -40,6 +40,11 @@ TokenVerifier verifier = TokenVerifier.builder(zone)
 AccessToken caller = verifier.verifyToken(bearerToken);   // throws InvalidTokenException
 ```
 
+Verification defaults to `RS256`. Pass the full allowlist to `algorithms(...)` to opt into
+`ES256` or `ML-DSA-44`, `ML-DSA-65`, and `ML-DSA-87`, retaining `RS256` if needed.
+ML-DSA requires a JCA provider that supports the requested algorithm (included in JDK 24
+and newer). The SDK rejects unsupported ML-DSA configurations before verifying any token.
+
 For a servlet application, `keycard-mcp` wraps this in a filter; for Spring Boot,
 `keycard-spring-boot-starter` plugs it into Spring Security.
 
