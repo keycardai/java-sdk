@@ -161,15 +161,16 @@ public final class JwtVerifier {
 
         try {
             SignedJWT jwt = SignedJWT.parse(token);
-            MlDsa mlDsa = MlDsa.forAlgorithm(algorithm);
             boolean verified;
-            if (mlDsa != null) {
+            if ("RS256".equals(algorithm) || "ES256".equals(algorithm)) {
+                verified = jwt.verify(verifierFor(algorithm, key));
+            } else {
+                MlDsa mlDsa = MlDsa.forAlgorithm(algorithm);
                 Set<String> critical = jwt.getHeader().getCriticalParams();
-                verified = (critical == null || critical.isEmpty())
+                verified = mlDsa != null
+                        && (critical == null || critical.isEmpty())
                         && jwt.getHeader().isBase64URLEncodePayload()
                         && mlDsa.verify(key, jwt.getSigningInput(), parts[2]);
-            } else {
-                verified = jwt.verify(verifierFor(algorithm, key));
             }
             if (!verified) {
                 throw new InvalidTokenException("signature does not verify");
