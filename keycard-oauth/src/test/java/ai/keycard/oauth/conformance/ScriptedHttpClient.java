@@ -60,6 +60,11 @@ final class ScriptedHttpClient extends HttpClient {
     enum Async {
         /** At once. */
         IMMEDIATE,
+        /**
+         * At once, through a dependent stage. A failure arrives wrapped in {@link
+         * java.util.concurrent.CompletionException}, as it can from the JDK client.
+         */
+        DEPENDENT,
         /** When the test runs {@link Held#answer()}. Cancelling the future cancels the hop. */
         HELD,
         /** When the test runs {@link Held#answer()}. Cancelling the future has no effect. */
@@ -163,7 +168,7 @@ final class ScriptedHttpClient extends HttpClient {
 
     @Override
     public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request, BodyHandler<T> handler) {
-        if (async != Async.IMMEDIATE) {
+        if (async == Async.HELD || async == Async.HELD_UNCANCELLABLE) {
             requests.add(request);
             CompletableFuture<HttpResponse<T>> future = async == Async.HELD
                     ? new CompletableFuture<>()
@@ -182,11 +187,13 @@ final class ScriptedHttpClient extends HttpClient {
             }));
             return future;
         }
+        CompletableFuture<HttpResponse<T>> future;
         try {
-            return CompletableFuture.completedFuture(send(request, handler));
-        } catch (IOException e) {
-            return CompletableFuture.failedFuture(e);
+            future = CompletableFuture.completedFuture(send(request, handler));
+        } catch (IOException | RuntimeException e) {
+            future = CompletableFuture.failedFuture(e);
         }
+        return async == Async.DEPENDENT ? future.thenApply(response -> response) : future;
     }
 
     @Override

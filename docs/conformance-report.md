@@ -31,7 +31,7 @@ rows, such as construction errors and Java-specific edges, named without a row n
 | `oauth-client/client-credentials` | `ClientCredentialsConformanceTest` | 27 |
 | `oauth-client/token-exchange` | `TokenExchangeConformanceTest`, `ActorTokenSourceTest` | 39 |
 | `oauth-client/authorization-code-pkce` | `AuthorizationCodePkceConformanceTest` | 25 |
-| `oauth-client/credential-placement` | `CredentialPlacementConformanceTest`, `RequestUrisTest` | 104 |
+| `oauth-client/credential-placement` | `CredentialPlacementConformanceTest`, `RequestUrisTest` | 160 |
 | `oauth-client/userinfo` | `UserInfoConformanceTest` | 5 |
 | `oauth-client/device-authorization` | `DeviceAuthorizationConformanceTest` | 35 |
 | `oauth-client/dynamic-client-registration` | `DynamicClientRegistrationConformanceTest` | 6 |
@@ -41,7 +41,7 @@ rows, such as construction errors and Java-specific edges, named without a row n
 | `application-credentials/credential-discovery` | `CredentialDiscoveryConformanceTest` | 25 |
 | `jwt-jwks/jwt-signing-and-verification` | `JwtSigningAndVerificationConformanceTest` | 16 |
 | `jwt-jwks/jwks-caching` | `JwksCachingConformanceTest` | 27 |
-| `delegated-access/access-context` | `AccessContextConformanceTest`, `AccessContextHttpClientConformanceTest` | 75 |
+| `delegated-access/access-context` | `AccessContextConformanceTest`, `AccessContextHttpClientConformanceTest` | 84 |
 | `delegated-access/impersonation` | `ImpersonationConformanceTest` | 5 |
 | `multi-zone-and-ops/multi-zone-support` | `MultiZoneSupportConformanceTest` | 7 |
 
@@ -195,7 +195,7 @@ client authentication.
 ## Reproducing
 
 ```sh
-./gradlew build                                  # 741 tests, lint, Javadoc, formatting
+./gradlew build                                  # 806 tests, lint, Javadoc, formatting
 examples/mcp-server-servlet/bin/selftest         # no zone needed
 examples/mcp-server-spring-ai/bin/selftest
 examples/a2a-delegation/bin/selftest

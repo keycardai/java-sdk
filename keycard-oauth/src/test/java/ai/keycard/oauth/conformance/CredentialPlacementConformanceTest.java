@@ -416,19 +416,68 @@ class CredentialPlacementConformanceTest {
     @MethodSource("refusals")
     @DisplayName("rows 18 to 47: placement refuses with the reason, and the message does not hold the secret")
     void refusal(Refusal row) {
+        assertRefusal(row);
+    }
+
+    /** Refusals that no spec row lists: secrets and entries of the wrong JSON type. */
+    static Stream<Refusal> moreRefusals() {
+        Predicate<String> standard = TokenPresentation::defaultAllowHeader;
+        return Stream.of(
+                new Refusal(
+                        "user_id that is not a string",
+                        List.of("{\"token_type\": \"Basic\", \"user_id\": 7, \"access_token\": \"" + SECRET + "\"}"),
+                        Reason.INVALID_CREDENTIAL,
+                        standard),
+                new Refusal(
+                        "username that is not a string",
+                        List.of("{\"token_type\": \"Keycard-Password\", \"username\": [\"u\"], \"access_token\": \""
+                                + SECRET + "\", \"method\": " + PLAID_METHOD + "}"),
+                        Reason.INVALID_CREDENTIAL,
+                        standard),
+                new Refusal(
+                        "Keycard-Password entry that is not an object",
+                        List.of(
+                                refusedPassword(
+                                        "{\"username\": \"X-User\", \"password\": {\"in\": \"header\", \"name\": \"X-Secret\"}}")),
+                        Reason.INVALID_METHOD,
+                        standard),
+                new Refusal(
+                        "Keycard-API-Key method that is not an object",
+                        List.of(refusedApiKey("[\"header\", \"X-API-Key\"]")),
+                        Reason.INVALID_METHOD,
+                        standard));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("moreRefusals")
+    @DisplayName("a secret or a method entry of the wrong JSON type is refused")
+    void moreRefusal(Refusal row) {
+        assertRefusal(row);
+    }
+
+    /**
+     * Each response fails with the row's reason. The exception names the token type, and its
+     * message names it first and holds none of the secrets.
+     */
+    private static void assertRefusal(Refusal row) {
         for (String response : row.responses()) {
             TokenResponse token = token(response);
             assertThatThrownBy(() -> TokenPresentation.of(token, row.allowHeader()))
                     .as(response)
-                    .isInstanceOfSatisfying(CredentialPlacementException.class, e -> {
+                    .isExactlyInstanceOf(CredentialPlacementException.class)
+                    .satisfies(thrown -> {
+                        CredentialPlacementException e = (CredentialPlacementException) thrown;
                         assertThat(e.reason()).isEqualTo(row.reason());
                         assertThat(e.retryable()).isFalse();
-                        if (!token.accessToken().isEmpty()) {
-                            assertThat(e.getMessage()).doesNotContain(token.accessToken());
-                        }
-                        for (String secret : Arrays.asList(token.username(), token.userId())) {
-                            if (secret != null && !secret.isEmpty()) {
-                                assertThat(e.getMessage()).doesNotContain(secret);
+                        assertThat(e.tokenType()).isEqualTo(token.tokenType());
+                        assertThat(e.getMessage()).startsWith("\"" + token.tokenType() + "\": ");
+                        assertThat(e.getMessage()).doesNotContain(SECRET);
+                        for (Object secret : Arrays.asList(
+                                token.accessToken(),
+                                token.raw().get("username"),
+                                token.raw().get("user_id"))) {
+                            if (secret instanceof String value && !value.isEmpty()) {
+                                assertThat(e.getMessage()).doesNotContain(value);
                             }
                         }
                     });
@@ -460,6 +509,31 @@ class CredentialPlacementConformanceTest {
         assertThat(pairs.stream()
                         .map(p -> TokenPresentation.defaultAllowRedirect(URI.create(p.get(0)), URI.create(p.get(1)))))
                 .containsExactly(true, true, false, false, false);
+    }
+
+    @Test
+    @DisplayName("defaultAllowRedirect refuses a URL without a host")
+    void defaultAllowRedirectNeedsHost() {
+        assertThat(TokenPresentation.defaultAllowRedirect(
+                        URI.create("mailto:x@a.example"), URI.create("https://a.example/")))
+                .isFalse();
+        assertThat(TokenPresentation.defaultAllowRedirect(URI.create("https://a.example/"), URI.create("/x")))
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("each reason's code is the spec's name for it")
+    void reasonCodes() {
+        assertThat(Stream.of(Reason.values()).map(Reason::code))
+                .containsExactly(
+                        "unsupported_token_type",
+                        "invalid_method",
+                        "invalid_credential",
+                        "invalid_origin",
+                        "invalid_path",
+                        "ambiguous_resource",
+                        "too_many_redirects",
+                        "redirect_refused");
     }
 
     @Test
@@ -528,14 +602,14 @@ class CredentialPlacementConformanceTest {
     @Test
     @DisplayName("a token_type from the server is escaped in the message and kept as sent in tokenType()")
     void tokenTypeEscapedInMessage() {
-        TokenResponse token = token("{\"token_type\": \"MAC\\r\\nX-Injected: 1\"}");
+        TokenResponse token = token("{\"token_type\": \"MAC\\r\\nX-Injected: \\\"1\\\\\"}");
 
         assertThatThrownBy(() -> TokenPresentation.of(token))
                 .isInstanceOfSatisfying(CredentialPlacementException.class, e -> {
                     assertThat(e.reason()).isEqualTo(Reason.UNSUPPORTED_TOKEN_TYPE);
-                    assertThat(e.tokenType()).isEqualTo("MAC\r\nX-Injected: 1");
+                    assertThat(e.tokenType()).isEqualTo("MAC\r\nX-Injected: \"1\\");
                     assertThat(e.getMessage())
-                            .startsWith("\"MAC\\u000d\\u000aX-Injected: 1\": ")
+                            .startsWith("\"MAC\\u000d\\u000aX-Injected: \\u00221\\u005c\": ")
                             .doesNotContain("\r", "\n");
                 });
     }

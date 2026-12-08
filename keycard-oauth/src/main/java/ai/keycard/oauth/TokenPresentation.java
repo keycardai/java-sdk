@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The headers, query parameters and cookies that send a token to its resource
@@ -99,18 +100,18 @@ public record TokenPresentation(Map<String, String> headers, Map<String, String>
         String type = token.tokenType();
         Builder out = new Builder();
         if (type.isEmpty() || Ascii.equalsIgnoreCase(type, BEARER)) {
-            String accessToken = requireAccessToken(token, BEARER);
+            String accessToken = requireSecret(BEARER, "access_token", token.accessToken());
             requireHeaderValue(BEARER, accessToken, "access_token");
             out.header("Authorization", "Bearer " + accessToken);
         } else if (Ascii.equalsIgnoreCase(type, BASIC)) {
             String userId = token.userId();
             if (userId == null) {
-                throw credential(BASIC, "user_id is missing");
+                throw credential(BASIC, "user_id is missing or is not a string");
             }
             if (userId.indexOf(':') >= 0) {
                 throw credential(BASIC, "user_id has a colon (RFC 7617 §2)");
             }
-            String accessToken = requireAccessToken(token, BASIC);
+            String accessToken = requireSecret(BASIC, "access_token", token.accessToken());
             byte[] pair = (userId + ":" + accessToken).getBytes(StandardCharsets.UTF_8);
             out.header("Authorization", "Basic " + Base64.getEncoder().encodeToString(pair));
         } else if (Ascii.equalsIgnoreCase(type, KEYCARD_API_KEY)) {
@@ -191,7 +192,7 @@ public record TokenPresentation(Map<String, String> headers, Map<String, String>
             }
             default -> throw method(type, "in " + quoted(in) + " is not header, query, cookie or scheme");
         }
-        String key = requireAccessToken(token, type);
+        String key = requireSecret(type, "access_token", token.accessToken());
         switch (in) {
             case "header" -> {
                 requireHeaderValue(type, key, "the key");
@@ -222,11 +223,8 @@ public record TokenPresentation(Map<String, String> headers, Map<String, String>
                 && Ascii.equalsIgnoreCase(usernameEntry.name, passwordEntry.name)) {
             throw method(type, "method.username and method.password have the same in and name");
         }
-        String username = token.username();
-        if (username == null || username.isEmpty()) {
-            throw credential(type, "username is missing or empty");
-        }
-        String password = requireAccessToken(token, type);
+        String username = requireSecret(type, "username", token.username());
+        String password = requireSecret(type, "access_token", token.accessToken());
         usernameEntry.place(out, username, "the username");
         passwordEntry.place(out, password, "the password");
     }
@@ -291,11 +289,15 @@ public record TokenPresentation(Map<String, String> headers, Map<String, String>
         return value;
     }
 
-    private static String requireAccessToken(TokenResponse token, String type) {
-        if (token.accessToken().isEmpty()) {
-            throw credential(type, "access_token is empty");
+    /**
+     * Returns a secret member of the token response, or refuses one that is absent, empty or not a
+     * string. {@code Basic} allows an empty {@code user_id}, so it does not use this check.
+     */
+    private static String requireSecret(String type, String member, @Nullable String value) {
+        if (value == null || value.isEmpty()) {
+            throw credential(type, member + " is missing, empty or not a string");
         }
-        return token.accessToken();
+        return value;
     }
 
     private static void requireHeaderName(String type, String name, Predicate<String> allowHeader) {

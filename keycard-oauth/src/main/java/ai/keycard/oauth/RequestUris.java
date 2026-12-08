@@ -10,12 +10,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /** Origins, paths and query parameters of request URLs, as Credential Placement defines them. */
 final class RequestUris {
 
     private static final String HEX = "0123456789ABCDEF";
+    private static final Pattern ENCODED_DOT = Pattern.compile("%2[eE]");
+    private static final Pattern ENCODED_SLASH = Pattern.compile("%2[fF]");
 
     private RequestUris() {}
 
@@ -127,25 +130,19 @@ final class RequestUris {
 
     /**
      * Whether the path, percent-decoded once, has a {@code .} or {@code ..} segment (RFC 3986
-     * §3.3). Servers resolve dot segments in different ways, and the SDK cannot tell which resource
-     * such a request reaches.
+     * §3.3). Only {@code %2E} and {@code %2F} can make such a segment, so only they are decoded,
+     * without regard to case. Servers resolve dot segments in different ways, and the SDK cannot
+     * tell which resource such a request reaches.
      */
     static boolean hasDotSegment(URI uri) {
         String rawPath = uri.getRawPath();
         if (rawPath == null) {
             return false;
         }
-        StringBuilder decoded = new StringBuilder(rawPath.length());
-        for (int i = 0; i < rawPath.length(); i++) {
-            int value = rawPath.charAt(i) == '%' ? escapedByte(rawPath, i) : -1;
-            if (value < 0) {
-                decoded.append(rawPath.charAt(i));
-            } else {
-                decoded.append((char) value);
-                i += 2;
-            }
-        }
-        for (String segment : decoded.toString().split("/", -1)) {
+        String decoded = ENCODED_DOT
+                .matcher(ENCODED_SLASH.matcher(rawPath).replaceAll("/"))
+                .replaceAll(".");
+        for (String segment : decoded.split("/", -1)) {
             if (segment.equals(".") || segment.equals("..")) {
                 return true;
             }
@@ -184,6 +181,7 @@ final class RequestUris {
 
     /**
      * Resolves a {@code Location} value against the URL that answered with it, by RFC 3986 §5.2.
+     * {@code base} is a request URL, so it has a host and a path, which may be empty.
      *
      * @return the absolute URL, or {@code null} when the value is not a URL or the result has no
      *     host
@@ -191,11 +189,11 @@ final class RequestUris {
     static @Nullable URI resolve(URI base, String location) {
         try {
             URI ref = new URI(location);
-            if (ref.isOpaque() || base.isOpaque()) {
+            if (ref.isOpaque()) {
                 return null;
             }
-            String refPath = ref.getRawPath() == null ? "" : ref.getRawPath();
-            String basePath = base.getRawPath() == null ? "" : base.getRawPath();
+            String refPath = ref.getRawPath();
+            String basePath = base.getRawPath();
             String scheme;
             String authority;
             String path;
@@ -275,19 +273,18 @@ final class RequestUris {
 
     private static URI withRawQuery(URI uri, @Nullable String rawQuery) {
         return URI.create(uri.getScheme() + "://" + uri.getRawAuthority()
-                + (uri.getRawPath() == null ? "" : uri.getRawPath())
+                + uri.getRawPath()
                 + (rawQuery == null ? "" : "?" + rawQuery)
                 + (uri.getRawFragment() == null ? "" : "#" + uri.getRawFragment()));
     }
 
-    private static @Nullable String formDecodedName(String parameter) {
+    /**
+     * The form-decoded name of a raw query parameter. {@link URI} refuses a malformed escape, so
+     * decoding a name from a URI does not fail.
+     */
+    private static String formDecodedName(String parameter) {
         int eq = parameter.indexOf('=');
-        String rawName = eq < 0 ? parameter : parameter.substring(0, eq);
-        try {
-            return URLDecoder.decode(rawName, StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        return URLDecoder.decode(eq < 0 ? parameter : parameter.substring(0, eq), StandardCharsets.UTF_8);
     }
 
     /** The byte a {@code %XX} escape at {@code i} encodes, or -1 when there is no valid escape. */

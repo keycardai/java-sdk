@@ -432,11 +432,15 @@ final class CredentialHttpClient extends HttpClient {
                     }
                 }
             }
-            return apply(hop, presentation);
+            return apply(first ? hop : strip(hop), presentation, first);
         }
 
-        /** Applies the credential by credential-placement.md, Applying to a request. */
-        private HttpRequest apply(HttpRequest hop, TokenPresentation presentation) {
+        /**
+         * Applies the credential by credential-placement.md, Applying to a request. The caller's
+         * {@code Authorization} header is removed from the first hop. A later hop comes in with
+         * every earlier placed field removed, so it holds only the current token.
+         */
+        private HttpRequest apply(HttpRequest hop, TokenPresentation presentation, boolean first) {
             URI uri = RequestUris.withoutQueryParameters(
                     hop.uri(), presentation.query().keySet());
             for (Map.Entry<String, String> field : presentation.query().entrySet()) {
@@ -445,7 +449,7 @@ final class CredentialHttpClient extends HttpClient {
             boolean setsCookie = !presentation.cookies().isEmpty();
             HttpRequest.Builder builder = HttpRequest.newBuilder(
                             hop,
-                            (name, value) -> !Ascii.equalsIgnoreCase(name, "Authorization")
+                            (name, value) -> !(first && Ascii.equalsIgnoreCase(name, "Authorization"))
                                     && !presentation.headers().containsKey(name)
                                     && !(setsCookie && Ascii.equalsIgnoreCase(name, "Cookie")))
                     .uri(uri);
@@ -523,11 +527,10 @@ final class CredentialHttpClient extends HttpClient {
             return new Response<>(response, strip(response.request()), sanitize(response), prior);
         }
 
+        /** Records a placed value. Placement never returns an empty one. */
         private void addSecret(String value) {
-            if (!value.isEmpty()) {
-                secrets.add(value);
-                secrets.add(URLEncoder.encode(value, StandardCharsets.UTF_8));
-            }
+            secrets.add(value);
+            secrets.add(URLEncoder.encode(value, StandardCharsets.UTF_8));
         }
 
         private HttpHeaders sanitize(HttpResponse<T> response) {

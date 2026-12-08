@@ -22,10 +22,12 @@ import java.net.ConnectException;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandler;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.net.http.HttpTimeoutException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +36,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -47,6 +50,8 @@ class AccessContextHttpClientConformanceTest {
 
     /** The key in rows about secrets: long enough not to occur by chance in a message. */
     private static final String SECRET = "sk-0123";
+
+    private static final String KEY_TYPE = "Keycard-API-Key";
 
     private static final TokenResponse HEADER_K = apiKey("{\"in\": \"header\", \"name\": \"X-API-Key\"}", "k");
     private static final TokenResponse QUERY_K = apiKey("{\"in\": \"query\", \"name\": \"api_key\"}", "k");
@@ -139,7 +144,7 @@ class AccessContextHttpClientConformanceTest {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
         TokenResponse token = token("{\"token_type\": \"Keycard-API-Key\", \"access_token\": \"k\"}");
 
-        assertRefused(() -> send(client(Map.of(API, token), base), get(API + "/x")), Reason.INVALID_METHOD);
+        assertRefused(() -> send(client(Map.of(API, token), base), get(API + "/x")), Reason.INVALID_METHOD, KEY_TYPE);
         assertThat(base.requests()).isEmpty();
     }
 
@@ -150,7 +155,8 @@ class AccessContextHttpClientConformanceTest {
 
         assertRefused(
                 () -> send(client(Map.of("http://api.example", HEADER_K), base), get("http://api.example/x")),
-                Reason.INVALID_ORIGIN);
+                Reason.INVALID_ORIGIN,
+                KEY_TYPE);
         assertThat(base.requests()).isEmpty();
     }
 
@@ -190,7 +196,9 @@ class AccessContextHttpClientConformanceTest {
                 List.of("http://[::ffff:127.0.0.1]", "http://10.0.0.1", "http://localhost.example", "http://[::]")) {
             ScriptedHttpClient base = ScriptedHttpClient.ok();
             assertRefused(
-                    () -> send(client(Map.of(resource, HEADER_K), base), get(resource + "/x")), Reason.INVALID_ORIGIN);
+                    () -> send(client(Map.of(resource, HEADER_K), base), get(resource + "/x")),
+                    Reason.INVALID_ORIGIN,
+                    KEY_TYPE);
             assertThat(base.requests()).isEmpty();
         }
     }
@@ -249,7 +257,7 @@ class AccessContextHttpClientConformanceTest {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
         HttpClient client = client(Map.of(API + "/mcp", HEADER_K, API + "/mcp/", HEADER_K), base);
 
-        assertRefused(() -> send(client, get(API + "/mcp/x")), Reason.AMBIGUOUS_RESOURCE);
+        assertRefused(() -> send(client, get(API + "/mcp/x")), Reason.AMBIGUOUS_RESOURCE, null);
         assertThat(base.requests()).isEmpty();
     }
 
@@ -315,6 +323,30 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
+    @DisplayName("a token replaced during a redirect is placed alone on the next hop")
+    void tokenReplacedBetweenHops() throws Exception {
+        AccessContext context =
+                new AccessContext(Map.of(API, apiKey("{\"in\": \"scheme\", \"name\": \"Token\"}", "k1")));
+        ScriptedHttpClient base = new ScriptedHttpClient(request -> {
+            if (request.uri().getPath().equals("/old")) {
+                context.setToken(API, headerToken("k2"));
+                return Reply.redirect("/mcp");
+            }
+            return Reply.ok();
+        });
+
+        send(context.httpClientBuilder().baseClient(base).build(), get(API + "/old"));
+
+        assertThat(base.requests()).hasSize(2);
+        assertThat(base.requests().get(0).headers().map())
+                .containsOnlyKeys("Authorization")
+                .containsEntry("Authorization", List.of("Token k1"));
+        assertThat(base.requests().get(1).headers().map())
+                .containsOnlyKeys("X-API-Key")
+                .containsEntry("X-API-Key", List.of("k2"));
+    }
+
+    @Test
     @DisplayName("row 37: a connect failure over the JDK client holds neither the key nor the parameter name")
     void row37() throws Exception {
         int port;
@@ -329,34 +361,97 @@ class AccessContextHttpClientConformanceTest {
                 .satisfies(e -> assertNoSecretInChain(e));
     }
 
+    /**
+     * A base client's failure for a request to {@code API/mcp}, and what the caller gets: an
+     * exception of {@code type} whose message is withheld, or the same exception unchanged.
+     */
+    record BaseFailure(
+            String name,
+            TokenResponse token,
+            Function<HttpRequest, IOException> failure,
+            Class<? extends IOException> type,
+            boolean withheld) {}
+
     @Test
     @DisplayName("row 37: a base client's failure that holds the key or the URL is withheld, naming only the origin")
     void row37ScrubsBaseMessages() {
         TokenResponse bearer = token("{\"token_type\": \"Bearer\", \"access_token\": \"" + SECRET + "\"}");
-        record Case(String name, TokenResponse token, Function<HttpRequest, IOException> failure) {}
-        List<Case> cases = List.of(
-                new Case(
+        TokenResponse header = headerToken(SECRET);
+        List<BaseFailure> cases = List.of(
+                new BaseFailure(
                         "the URL as sent",
                         QUERY_SECRET,
-                        request -> new ConnectException("could not connect to " + request.uri())),
-                new Case(
+                        request -> new ConnectException("could not connect to " + request.uri()),
+                        ConnectException.class,
+                        true),
+                new BaseFailure(
                         "the URL with the default port",
                         QUERY_SECRET,
-                        request -> new ConnectException("could not connect to " + API + ":443/mcp?api_key=" + SECRET)),
-                new Case(
+                        request -> new ConnectException("could not connect to " + API + ":443/mcp?api_key=" + SECRET),
+                        ConnectException.class,
+                        true),
+                new BaseFailure(
                         "the bare key of a Bearer token",
                         bearer,
-                        request -> new ConnectException("refused credential " + SECRET)),
-                new Case("the URL in a cause", QUERY_SECRET, request -> (ConnectException)
-                        new ConnectException("connect failed").initCause(new IOException("to " + request.uri()))));
-        for (Case c : cases) {
+                        request -> new ConnectException("refused credential " + SECRET),
+                        ConnectException.class,
+                        true),
+                new BaseFailure(
+                        "the URL in a cause",
+                        QUERY_SECRET,
+                        request -> (ConnectException) new ConnectException("connect failed")
+                                .initCause(new IOException("to " + request.uri())),
+                        ConnectException.class,
+                        true),
+                new BaseFailure(
+                        "a connect timeout",
+                        QUERY_SECRET,
+                        request -> new HttpConnectTimeoutException("timed out: " + request.uri()),
+                        HttpConnectTimeoutException.class,
+                        true),
+                new BaseFailure(
+                        "a request timeout",
+                        QUERY_SECRET,
+                        request -> new HttpTimeoutException("timed out: " + request.uri()),
+                        HttpTimeoutException.class,
+                        true),
+                new BaseFailure(
+                        "another I/O failure",
+                        header,
+                        request -> new IOException("header " + SECRET + " refused"),
+                        IOException.class,
+                        true),
+                new BaseFailure(
+                        "a header credential and a message without it",
+                        header,
+                        request -> new IOException("reset to " + request.uri()),
+                        IOException.class,
+                        false));
+        for (BaseFailure c : cases) {
+            List<IOException> thrown = new ArrayList<>();
             ScriptedHttpClient base = new ScriptedHttpClient(request -> {
-                throw c.failure().apply(request);
+                IOException failure = c.failure().apply(request);
+                thrown.add(failure);
+                throw failure;
             });
 
-            assertThatThrownBy(() -> send(client(Map.of(API, c.token()), base), get(API + "/mcp")))
+            Throwable caught = catchThrowable(() -> send(client(Map.of(API, c.token()), base), get(API + "/mcp")));
+
+            assertThat(base.only().uri().getRawQuery())
                     .as(c.name())
-                    .isInstanceOf(ConnectException.class)
+                    .isEqualTo(c.token() == QUERY_SECRET ? "api_key=" + SECRET : null);
+            if (c.token() != QUERY_SECRET) {
+                assertThat(base.only().headers().firstValue(c.token() == bearer ? "Authorization" : "X-API-Key"))
+                        .as(c.name())
+                        .isPresent();
+            }
+            if (!c.withheld()) {
+                assertThat(caught).as(c.name()).isSameAs(thrown.get(0));
+                continue;
+            }
+            assertThat(caught)
+                    .as(c.name())
+                    .isExactlyInstanceOf(c.type())
                     .hasMessage("the request to " + API
                             + " failed; the error message is withheld because it held the credential")
                     .hasNoCause()
@@ -375,6 +470,7 @@ class AccessContextHttpClientConformanceTest {
             assertThatThrownBy(() -> send(client(Map.of(API, HEADER_K), base), get(API + "/mcp")))
                     .isInstanceOfSatisfying(CredentialPlacementException.class, e -> {
                         assertThat(e.reason()).isEqualTo(Reason.REDIRECT_REFUSED);
+                        assertThat(e.tokenType()).isEqualTo(KEY_TYPE);
                         assertThat(e.getMessage()).contains(target.getHost()).doesNotContain(hop);
                     });
             assertThat(base.requests()).hasSize(1);
@@ -390,8 +486,10 @@ class AccessContextHttpClientConformanceTest {
         assertThatThrownBy(() -> send(client(Map.of(API, QUERY_SECRET), base), get(API + "/mcp")))
                 .isInstanceOfSatisfying(CredentialPlacementException.class, e -> {
                     assertThat(e.reason()).isEqualTo(Reason.REDIRECT_REFUSED);
+                    assertThat(e.tokenType()).isEqualTo(KEY_TYPE);
                     assertThat(e.getMessage()).doesNotContain(SECRET);
                 });
+        assertThat(base.only().uri().getRawQuery()).isEqualTo("api_key=" + SECRET);
     }
 
     @Test
@@ -429,7 +527,7 @@ class AccessContextHttpClientConformanceTest {
                 })
                 .build();
 
-        assertRefused(() -> send(client, get(API + "/a")), Reason.REDIRECT_REFUSED);
+        assertRefused(() -> send(client, get(API + "/a")), Reason.REDIRECT_REFUSED, KEY_TYPE);
         assertThat(calls)
                 .containsExactly(
                         List.of(URI.create(API + "/a"), URI.create(API + "/b")),
@@ -449,7 +547,7 @@ class AccessContextHttpClientConformanceTest {
                 .allowRedirect((from, to) -> false)
                 .build();
 
-        assertRefused(() -> send(client, get(API + "/mcp")), Reason.REDIRECT_REFUSED);
+        assertRefused(() -> send(client, get(API + "/mcp")), Reason.REDIRECT_REFUSED, KEY_TYPE);
         assertThat(base.requests()).hasSize(1);
     }
 
@@ -487,6 +585,7 @@ class AccessContextHttpClientConformanceTest {
 
         send(client(Map.of(API, HEADER_K), base), get("https://other.example/x"));
 
+        assertThat(base.requests()).hasSize(2);
         assertThat(base.requests().get(1).uri()).hasToString(API + "/x");
         assertThat(base.requests().get(1).headers().allValues("X-API-Key")).isEmpty();
     }
@@ -569,8 +668,10 @@ class AccessContextHttpClientConformanceTest {
         assertThatThrownBy(() -> send(client(Map.of(API, QUERY_SECRET), refused), get(API + "/mcp")))
                 .isInstanceOfSatisfying(CredentialPlacementException.class, e -> {
                     assertThat(e.reason()).isEqualTo(Reason.REDIRECT_REFUSED);
+                    assertThat(e.tokenType()).isEqualTo(KEY_TYPE);
                     assertNoSecretInChain(e);
                 });
+        assertThat(refused.only().uri().getRawQuery()).isEqualTo("api_key=" + SECRET);
     }
 
     @Test
@@ -630,7 +731,7 @@ class AccessContextHttpClientConformanceTest {
     void row50() {
         ScriptedHttpClient base = redirecting(Map.of("/a", "/a/%2e%2e/b"));
 
-        assertRefused(() -> send(client(Map.of(API, HEADER_K), base), get(API + "/a")), Reason.INVALID_PATH);
+        assertRefused(() -> send(client(Map.of(API, HEADER_K), base), get(API + "/a")), Reason.INVALID_PATH, KEY_TYPE);
         assertThat(base.requests()).hasSize(1);
     }
 
@@ -639,7 +740,8 @@ class AccessContextHttpClientConformanceTest {
     void row51() {
         ScriptedHttpClient base = redirecting(Map.of("/a", "/a"));
 
-        assertRefused(() -> send(client(Map.of(API, HEADER_K), base), get(API + "/a")), Reason.TOO_MANY_REDIRECTS);
+        assertRefused(
+                () -> send(client(Map.of(API, HEADER_K), base), get(API + "/a")), Reason.TOO_MANY_REDIRECTS, KEY_TYPE);
         assertThat(base.requests()).hasSize(11);
     }
 
@@ -748,12 +850,15 @@ class AccessContextHttpClientConformanceTest {
 
         HttpResponse<String> response = client(Map.of(API, QUERY_SECRET), base).send(get(API + "/mcp"), info -> {
             handlerSaw.addAll(info.headers().allValues("Location"));
+            handlerSaw.add(info.statusCode() + " " + info.version());
             return BodyHandlers.ofString().apply(info);
         });
 
         assertThat(response.body()).isEqualTo("pick");
+        assertThat(response.version()).isEqualTo(HttpClient.Version.HTTP_1_1);
+        assertThat(response.sslSession()).isEmpty();
         assertThat(response.headers().allValues("Location")).containsExactly(API + "/choice");
-        assertThat(handlerSaw).containsExactly(API + "/choice");
+        assertThat(handlerSaw).containsExactly(API + "/choice", "300 HTTP_1_1");
     }
 
     @Test
@@ -932,7 +1037,7 @@ class AccessContextHttpClientConformanceTest {
                 .allowHeader(name -> true)
                 .build();
 
-        assertRefused(() -> send(client, get(API + "/x")), Reason.INVALID_METHOD);
+        assertRefused(() -> send(client, get(API + "/x")), Reason.INVALID_METHOD, KEY_TYPE);
         assertThat(base.requests()).isEmpty();
     }
 
@@ -961,6 +1066,309 @@ class AccessContextHttpClientConformanceTest {
         }
     }
 
+    /**
+     * What the JDK client does with a URL string: send {@code target} with the credential, refuse
+     * it with {@code invalid_path}, fail to parse it, or, for a {@code Location}, return the
+     * redirect without following it.
+     */
+    enum WireOutcome {
+        SENT,
+        INVALID_PATH,
+        NOT_A_URI,
+        RETURNED
+    }
+
+    /**
+     * One URL string and its outcome. In {@code raw}, {@code {O}} is the server's origin and
+     * {@code {P}} its port. {@code target} is the request target the server read.
+     */
+    record Wire(String raw, WireOutcome outcome, @Nullable String target) {
+
+        @Override
+        public String toString() {
+            return raw.replace("\t", "<TAB>")
+                    .replace("\n", "<LF>")
+                    .replace("\r", "<CR>")
+                    .replace("\u0001", "<0x01>");
+        }
+    }
+
+    /**
+     * The dot-segment check reads {@link URI#getRawPath()}, and the JDK client writes that same
+     * string as the request target. The server reads the bytes on the socket, so a row fails if
+     * the two ever differ. The rows use {@code http} on loopback; {@link URI} parses {@code https}
+     * URLs the same way.
+     */
+    @Test
+    @DisplayName("over the JDK client, a request URL is sent as checked, refused with invalid_path, or not a URI")
+    void requestUrlOnTheWire() throws Exception {
+        List<Wire> rows = List.of(
+                new Wire("{O}/a/x", WireOutcome.SENT, "/a/x"),
+                new Wire("{O}/a/../b/x", WireOutcome.INVALID_PATH, null),
+                new Wire("{O}//a/../b", WireOutcome.INVALID_PATH, null),
+                new Wire("{O}/a\\..\\b/x", WireOutcome.NOT_A_URI, null),
+                new Wire("{O}/a/%zz/../b", WireOutcome.NOT_A_URI, null),
+                new Wire("{O}/a/x?%zz=1", WireOutcome.NOT_A_URI, null),
+                new Wire("{O}/a/.\t./b/x", WireOutcome.NOT_A_URI, null),
+                new Wire("{O}/a/.\n./b/x", WireOutcome.NOT_A_URI, null),
+                new Wire("{O}/a/.\r./b/x", WireOutcome.NOT_A_URI, null),
+                new Wire(" {O}/a/../b/x", WireOutcome.NOT_A_URI, null),
+                new Wire("\u0001{O}/a/../b/x", WireOutcome.NOT_A_URI, null),
+                new Wire("http:\\\\127.0.0.1:{P}\\a\\..\\b", WireOutcome.NOT_A_URI, null),
+                new Wire("http:127.0.0.1:{P}/a/../b", WireOutcome.NOT_A_URI, null),
+                new Wire("http:/127.0.0.1:{P}/a/../b", WireOutcome.NOT_A_URI, null),
+                new Wire("http:///127.0.0.1:{P}/a/../b", WireOutcome.NOT_A_URI, null),
+                new Wire("http://u:p@127.0.0.1:{P}/a/../b", WireOutcome.INVALID_PATH, null),
+                new Wire("http://u:p@127.0.0.1:{P}/a/x", WireOutcome.SENT, "/a/x"),
+                new Wire("HTTP://127.0.0.1:{P}/a/../b", WireOutcome.INVALID_PATH, null),
+                new Wire("HTTP://127.0.0.1:{P}/a/x", WireOutcome.SENT, "/a/x"),
+                new Wire("{O}/a/.%2e/b", WireOutcome.INVALID_PATH, null),
+                new Wire("{O}/a/%2E./b", WireOutcome.INVALID_PATH, null),
+                new Wire("{O}/a/%2e%2e%2fb", WireOutcome.INVALID_PATH, null),
+                new Wire("{O}/a/x?q=/../", WireOutcome.SENT, "/a/x?q=/../"),
+                new Wire("{O}/a/..x", WireOutcome.SENT, "/a/..x"),
+                new Wire("{O}/a/%252e%252e/b", WireOutcome.SENT, "/a/%252e%252e/b"),
+                new Wire("{O}/a/x#/../", WireOutcome.SENT, "/a/x"));
+        for (Wire row : rows) {
+            try (RawHttpServer server = new RawHttpServer("/unused")) {
+                String url = row.raw().replace("{O}", server.origin()).replace("{P}", Integer.toString(server.port()));
+                HttpClient client = new AccessContext(Map.of(server.origin() + "/a", HEADER_K)).httpClient();
+
+                Throwable thrown = catchThrowable(() ->
+                        send(client, HttpRequest.newBuilder(URI.create(url)).build()));
+
+                assertWire(row, thrown, server.heads(), 0);
+            }
+        }
+    }
+
+    /**
+     * A {@code Location} goes through the JDK client's header parser, then RFC 3986 resolution.
+     * A resolved hop has no literal dot segment, so only an encoded one is
+     * refused. A value that is not a URI reference is returned unfollowed.
+     */
+    @Test
+    @DisplayName("over the JDK client, a Location is followed as resolved, refused with invalid_path, or returned")
+    void locationOnTheWire() throws Exception {
+        List<Wire> rows = List.of(
+                new Wire("/a/2", WireOutcome.SENT, "/a/2"),
+                new Wire("2", WireOutcome.SENT, "/2"),
+                new Wire("../b/2", WireOutcome.SENT, "/b/2"),
+                new Wire("/a/../b/x", WireOutcome.SENT, "/b/x"),
+                new Wire("/a\\..\\b/x", WireOutcome.RETURNED, null),
+                new Wire("/a/.\t./b/x", WireOutcome.RETURNED, null),
+                new Wire("/a/.\r./b/x", WireOutcome.RETURNED, null),
+                // A bare LF ends the header line, so the Location is /a/.
+                new Wire("/a/.\n./b/x", WireOutcome.SENT, "/a/"),
+                // The JDK client trims spaces and control characters around a header value.
+                new Wire(" /a/../b/x", WireOutcome.SENT, "/b/x"),
+                new Wire("\u0001/a/../b/x", WireOutcome.SENT, "/b/x"),
+                new Wire("http:\\\\127.0.0.1:{P}\\a\\..\\b", WireOutcome.RETURNED, null),
+                new Wire("\\\\127.0.0.1:{P}/a/x", WireOutcome.RETURNED, null),
+                new Wire("http:127.0.0.1:{P}/a/../b", WireOutcome.RETURNED, null),
+                new Wire("http:/127.0.0.1:{P}/a/../b", WireOutcome.RETURNED, null),
+                new Wire("http:///127.0.0.1:{P}/a/../b", WireOutcome.RETURNED, null),
+                new Wire("http://u:p@127.0.0.1:{P}/a/../b", WireOutcome.SENT, "/b"),
+                new Wire("HTTP://127.0.0.1:{P}/a/x", WireOutcome.SENT, "/a/x"),
+                new Wire("//127.0.0.1:{P}/a/x", WireOutcome.SENT, "/a/x"),
+                new Wire("/a/.%2e/b", WireOutcome.INVALID_PATH, null),
+                new Wire("/a/%2E./b", WireOutcome.INVALID_PATH, null),
+                new Wire("/a/x?q=/../", WireOutcome.SENT, "/a/x?q=/../"),
+                new Wire("/a/..x", WireOutcome.SENT, "/a/..x"),
+                new Wire("/a/%252e%252e/b", WireOutcome.SENT, "/a/%252e%252e/b"));
+        for (Wire row : rows) {
+            try (RawHttpServer server = new RawHttpServer(row.raw())) {
+                HttpClient client = new AccessContext(Map.of(server.origin(), HEADER_K)).httpClient();
+
+                Throwable thrown = catchThrowable(() -> {
+                    HttpResponse<String> response = send(client, get(server.origin() + "/start"));
+                    assertThat(response.statusCode())
+                            .as(row.toString())
+                            .isEqualTo(row.outcome() == WireOutcome.RETURNED ? 302 : 200);
+                });
+
+                assertWire(row, thrown, server.heads(), 1);
+            }
+        }
+    }
+
+    /** Checks one {@link Wire} row against what the server read after the first {@code before} requests. */
+    private static void assertWire(Wire row, @Nullable Throwable thrown, List<RawHttpServer.Head> heads, int before) {
+        String label = row.toString();
+        List<RawHttpServer.Head> sent = heads.subList(before, heads.size());
+        switch (row.outcome()) {
+            case SENT -> {
+                assertThat(thrown).as(label).isNull();
+                assertThat(sent).as(label).hasSize(1);
+                assertThat(sent.get(0).target()).as(label).isEqualTo(row.target());
+                assertThat(sent.get(0).hasHeader("X-API-Key")).as(label).isTrue();
+            }
+            case INVALID_PATH -> {
+                assertThat(thrown)
+                        .as(label)
+                        .isInstanceOfSatisfying(
+                                CredentialPlacementException.class,
+                                e -> assertThat(e.reason()).isEqualTo(Reason.INVALID_PATH));
+                assertThat(sent).as(label).isEmpty();
+            }
+            case NOT_A_URI -> {
+                assertThat(thrown).as(label).isExactlyInstanceOf(IllegalArgumentException.class);
+                assertThat(sent).as(label).isEmpty();
+            }
+            case RETURNED -> {
+                assertThat(thrown).as(label).isNull();
+                assertThat(sent).as(label).isEmpty();
+            }
+        }
+    }
+
+    /** A cookie placement on {@code /a}, a request with {@code cookies}, and a redirect to {@code /public}. */
+    record CookieHop(String name, List<String> cookies, List<String> sent, List<String> hop) {}
+
+    @Test
+    @DisplayName("a hop that leaves the resource has the placed cookie removed, and no Cookie header when none is left")
+    void hopRemovesPlacedCookie() throws Exception {
+        List<CookieHop> cases = List.of(
+                new CookieHop("only the placed cookie", List.of(), List.of("sid=k"), List.of()),
+                new CookieHop("another cookie", List.of("a=1"), List.of("a=1; sid=k"), List.of("a=1")),
+                new CookieHop(
+                        "an empty pair and a cookie without =",
+                        List.of("a=1;; flag"),
+                        List.of("a=1; flag; sid=k"),
+                        List.of("a=1; flag")));
+        for (CookieHop c : cases) {
+            ScriptedHttpClient base = redirecting(Map.of("/a/1", "/public"));
+            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(API + "/a/1"));
+            c.cookies().forEach(cookie -> request.header("Cookie", cookie));
+
+            send(
+                    client(Map.of(API + "/a", apiKey("{\"in\": \"cookie\", \"name\": \"sid\"}", "k")), base),
+                    request.build());
+
+            assertThat(base.requests()).as(c.name()).hasSize(2);
+            assertThat(base.requests().get(0).headers().allValues("Cookie"))
+                    .as(c.name())
+                    .isEqualTo(c.sent());
+            assertThat(base.requests().get(1).headers().allValues("Cookie"))
+                    .as(c.name())
+                    .isEqualTo(c.hop());
+        }
+    }
+
+    @Test
+    @DisplayName("a header placement keeps the caller's Cookie header")
+    void headerPlacementKeepsCookies() throws Exception {
+        ScriptedHttpClient base = ScriptedHttpClient.ok();
+
+        send(client(Map.of(API, HEADER_K), base), get(API + "/x", "Cookie", "a=1"));
+
+        assertThat(base.only().headers().allValues("Cookie")).containsExactly("a=1");
+        assertThat(base.only().headers().allValues("X-API-Key")).containsExactly("k");
+    }
+
+    @Test
+    @DisplayName("a redirect without a Location, or whose Location is not a URI, is returned unchanged")
+    void redirectWithoutUsableLocation() throws Exception {
+        List<Map<String, List<String>>> headers = List.of(Map.of(), Map.of("Location", List.of("/a b?api_key=x")));
+        for (Map<String, List<String>> replyHeaders : headers) {
+            ScriptedHttpClient base = new ScriptedHttpClient(request -> new Reply(302, replyHeaders, "moved"));
+
+            HttpResponse<String> response = send(client(Map.of(API, QUERY_K), base), get(API + "/x"));
+
+            assertThat(response.statusCode()).as(replyHeaders.toString()).isEqualTo(302);
+            assertThat(response.headers().map()).as(replyHeaders.toString()).isEqualTo(replyHeaders);
+            assertThat(base.requests()).as(replyHeaders.toString()).hasSize(1);
+        }
+    }
+
+    @Test
+    @DisplayName("sendAsync fails the future, without sending, when the first request is refused")
+    void sendAsyncRefusesFirstRequest() {
+        ScriptedHttpClient base = ScriptedHttpClient.ok();
+
+        CompletableFuture<HttpResponse<String>> result =
+                client(Map.of(API, HEADER_K), base).sendAsync(get(API + "/a/%2e%2e/x"), BodyHandlers.ofString());
+
+        assertThat(result).isCompletedExceptionally();
+        assertThatThrownBy(result::join)
+                .cause()
+                .isInstanceOfSatisfying(
+                        CredentialPlacementException.class,
+                        e -> assertThat(e.reason()).isEqualTo(Reason.INVALID_PATH));
+        assertThat(base.requests()).isEmpty();
+    }
+
+    /** A base client's {@code sendAsync} failure and the cause the caller's future fails with. */
+    record AsyncFailure(String name, @Nullable RuntimeException unchecked, boolean scrubbed) {}
+
+    @Test
+    @DisplayName("sendAsync withholds a base failure that holds the credential, and passes other failures through")
+    void sendAsyncBaseFailures() {
+        List<AsyncFailure> cases = List.of(
+                new AsyncFailure("an I/O failure with the URL", null, true),
+                new AsyncFailure("an unchecked failure", new IllegalStateException("closed"), false));
+        for (ScriptedHttpClient.Async async :
+                List.of(ScriptedHttpClient.Async.IMMEDIATE, ScriptedHttpClient.Async.DEPENDENT)) {
+            for (AsyncFailure c : cases) {
+                String label = c.name() + ", " + async;
+                ScriptedHttpClient base = new ScriptedHttpClient(request -> {
+                            RuntimeException unchecked = c.unchecked();
+                            if (unchecked != null) {
+                                throw unchecked;
+                            }
+                            throw new ConnectException("could not connect to " + request.uri());
+                        })
+                        .async(async);
+
+                Throwable cause = catchThrowable(() -> client(Map.of(API, QUERY_SECRET), base)
+                                .sendAsync(get(API + "/mcp"), BodyHandlers.ofString())
+                                .join())
+                        .getCause();
+
+                if (c.scrubbed()) {
+                    assertThat(cause)
+                            .as(label)
+                            .isExactlyInstanceOf(ConnectException.class)
+                            .satisfies(e -> assertNoSecretInChain(e));
+                } else {
+                    assertThat(cause).as(label).isSameAs(c.unchecked());
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("the client reports the base client's settings, and Redirect.NORMAL")
+    void reportsBaseSettings() throws Exception {
+        java.net.CookieManager cookies = new java.net.CookieManager();
+        java.net.Authenticator authenticator = new java.net.Authenticator() {};
+        java.util.concurrent.Executor executor = Runnable::run;
+        HttpClient base = HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .connectTimeout(java.time.Duration.ofSeconds(3))
+                .cookieHandler(cookies)
+                .authenticator(authenticator)
+                .proxy(java.net.ProxySelector.of(null))
+                .executor(executor)
+                .version(HttpClient.Version.HTTP_1_1)
+                .build();
+
+        HttpClient client =
+                new AccessContext().httpClientBuilder().baseClient(base).build();
+
+        assertThat(client.followRedirects()).isEqualTo(HttpClient.Redirect.NORMAL);
+        assertThat(client.cookieHandler()).containsSame(cookies);
+        assertThat(client.authenticator()).containsSame(authenticator);
+        assertThat(client.executor()).containsSame(executor);
+        assertThat(client.connectTimeout()).isEqualTo(base.connectTimeout());
+        assertThat(client.proxy()).isEqualTo(base.proxy());
+        assertThat(client.sslContext()).isSameAs(base.sslContext());
+        assertThat(client.sslParameters().getProtocols())
+                .isEqualTo(base.sslParameters().getProtocols());
+        assertThat(client.version()).isEqualTo(HttpClient.Version.HTTP_1_1);
+        assertThat(client.toString()).startsWith("CredentialHttpClient[");
+    }
+
     private static int fetchWith(HttpClient client, URI uri) throws IOException, InterruptedException {
         return client.send(HttpRequest.newBuilder(uri).build(), BodyHandlers.discarding())
                 .statusCode();
@@ -970,16 +1378,25 @@ class AccessContextHttpClientConformanceTest {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
         HttpClient client = client(Map.of(API + "/a", HEADER_K, API + "/b", HEADER_K), base);
         for (String path : paths) {
-            assertRefused(() -> send(client, get(API + path)), Reason.INVALID_PATH);
+            assertRefused(() -> send(client, get(API + path)), Reason.INVALID_PATH, null);
         }
         assertThat(base.requests()).isEmpty();
     }
 
-    private static void assertRefused(ThrowingCallable call, Reason reason) {
-        assertThatThrownBy(call)
-                .isInstanceOfSatisfying(
-                        CredentialPlacementException.class,
-                        e -> assertThat(e.reason()).isEqualTo(reason));
+    /**
+     * Checks the exception's class, reason and token type. A refusal about a token names its type
+     * first in the message.
+     */
+    private static void assertRefused(ThrowingCallable call, Reason reason, @Nullable String tokenType) {
+        Throwable thrown = catchThrowable(call);
+        assertThat(thrown).isExactlyInstanceOf(CredentialPlacementException.class);
+        CredentialPlacementException e = (CredentialPlacementException) thrown;
+        assertThat(e.reason()).isEqualTo(reason);
+        assertThat(e.retryable()).isFalse();
+        assertThat(e.tokenType()).isEqualTo(tokenType);
+        if (tokenType != null) {
+            assertThat(e.getMessage()).startsWith("\"" + tokenType + "\": ");
+        }
     }
 
     private static void assertNoSecretInChain(Throwable e) {
