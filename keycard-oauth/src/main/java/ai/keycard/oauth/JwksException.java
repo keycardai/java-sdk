@@ -79,8 +79,7 @@ public abstract class JwksException extends KeycardException {
     }
 
     /**
-     * The key set holds no key with the token's {@code kid}, either just fetched or fetched within
-     * the refetch cooldown. Not retryable.
+     * The key set holds no usable key for the token's {@code kid} and algorithm. Not retryable.
      */
     public static final class KeyNotFound extends JwksException {
 

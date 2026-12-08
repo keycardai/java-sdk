@@ -60,9 +60,10 @@ Add the other modules below the same way.
 | [`keycard-a2a`](keycard-a2a) | `ai.keycard.a2a` | Agent-to-agent delegation over A2A 1.0 |
 | `ai.keycard:keycard-bom` | | Pins every module to one version |
 
-`keycard-oauth` is the foundation, and its only runtime dependency is
-[Nimbus JOSE + JWT](https://connect2id.com/products/nimbus-jose-jwt). The other modules
-depend on it. `keycard-spiffe` is separate because the SPIFFE client pulls in gRPC.
+`keycard-oauth` is the foundation. It uses
+[Nimbus JOSE + JWT](https://connect2id.com/products/nimbus-jose-jwt) for JOSE and JSON,
+and [Bouncy Castle](https://www.bouncycastle.org/) for lightweight ML-DSA verification.
+The other modules depend on it. `keycard-spiffe` is separate because the SPIFFE client pulls in gRPC.
 
 ## Examples
 

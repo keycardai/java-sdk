@@ -4,10 +4,12 @@ import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSVerifier;
 import com.nimbusds.jose.crypto.ECDSAVerifier;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
+import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import com.nimbusds.jwt.SignedJWT;
 import java.net.URI;
+import java.security.InvalidKeyException;
 import java.security.PublicKey;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
@@ -48,7 +50,8 @@ import org.jspecify.annotations.Nullable;
 public final class JwtVerifier {
 
     /** The algorithms this verifier implements. */
-    public static final Set<String> SUPPORTED_ALGORITHMS = Set.of("RS256", "ES256");
+    public static final Set<String> SUPPORTED_ALGORITHMS =
+            Set.of("RS256", "ES256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87");
 
     private final Set<String> issuers;
     private final Set<String> audiences;
@@ -143,7 +146,7 @@ public final class JwtVerifier {
 
         PublicKey key;
         try {
-            key = keyring.resolve(URI.create(issuer), keyId);
+            key = keyring.resolve(URI.create(issuer), keyId, algorithm);
         } catch (JwksException.KeyNotFound e) {
             throw new InvalidTokenException("no key " + keyId + " for issuer " + issuer, e);
         } catch (KeycardException e) {
@@ -157,10 +160,22 @@ public final class JwtVerifier {
         }
 
         try {
-            if (!SignedJWT.parse(token).verify(verifierFor(algorithm, key))) {
+            SignedJWT jwt = SignedJWT.parse(token);
+            boolean verified;
+            if ("RS256".equals(algorithm) || "ES256".equals(algorithm)) {
+                verified = jwt.verify(verifierFor(algorithm, key));
+            } else {
+                MlDsa mlDsa = MlDsa.forAlgorithm(algorithm);
+                Set<String> critical = jwt.getHeader().getCriticalParams();
+                verified = mlDsa != null
+                        && (critical == null || critical.isEmpty())
+                        && jwt.getHeader().isBase64URLEncodePayload()
+                        && mlDsa.verify(key, jwt.getSigningInput(), parts[2]);
+            }
+            if (!verified) {
                 throw new InvalidTokenException("signature does not verify");
             }
-        } catch (ParseException | JOSEException e) {
+        } catch (ParseException | JOSEException | InvalidKeyException | IllegalArgumentException e) {
             throw new InvalidTokenException("signature does not verify: " + e.getMessage(), e);
         }
         return Collections.unmodifiableMap(claims);
@@ -170,7 +185,9 @@ public final class JwtVerifier {
         if (algorithm.equals("RS256") && key instanceof RSAPublicKey rsa) {
             return new RSASSAVerifier(rsa);
         }
-        if (algorithm.equals("ES256") && key instanceof ECPublicKey ec) {
+        if (algorithm.equals("ES256")
+                && key instanceof ECPublicKey ec
+                && Curve.P_256.equals(Curve.forECParameterSpec(ec.getParams()))) {
             return new ECDSAVerifier(ec);
         }
         throw new InvalidTokenException("key type " + key.getAlgorithm() + " does not match algorithm " + algorithm);
@@ -247,6 +264,7 @@ public final class JwtVerifier {
 
         /**
          * Allowed {@code alg} values. Defaults to {@code RS256}; {@code none} is always rejected.
+         * ES256 and ML-DSA are opt-in.
          *
          * @param algorithms values from {@link #SUPPORTED_ALGORITHMS}
          * @return this builder

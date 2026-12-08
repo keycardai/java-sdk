@@ -253,7 +253,7 @@ public final class TokenVerifier {
         }
 
         /**
-         * Allowed algorithms. Defaults to {@code RS256}.
+         * Allowed algorithms. Defaults to {@code RS256}; ES256 and ML-DSA are opt-in.
          *
          * @param algorithms values from {@link JwtVerifier#SUPPORTED_ALGORITHMS}
          * @return this builder

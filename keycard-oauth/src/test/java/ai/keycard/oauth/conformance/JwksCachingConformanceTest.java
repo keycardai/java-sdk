@@ -1,5 +1,8 @@
 package ai.keycard.oauth.conformance;
 
+import static ai.keycard.oauth.conformance.MlDsaVectors.ML_DSA_44;
+import static ai.keycard.oauth.conformance.MlDsaVectors.ML_DSA_65;
+import static ai.keycard.oauth.conformance.MlDsaVectors.ML_DSA_87;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -14,8 +17,10 @@ import ai.keycard.oauth.SigningKey;
 import ai.keycard.oauth.TransportResponse;
 import ai.keycard.oauth.testing.StubZone;
 import ai.keycard.oauth.testing.TestClock;
+import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.JSONObjectUtils;
@@ -23,6 +28,7 @@ import java.net.ConnectException;
 import java.net.URI;
 import java.security.PublicKey;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -43,8 +49,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
-/** jwks-caching.md (spec-version 4), Unit Tests table. */
+/** jwks-caching.md (spec-version 8), Unit Tests table. */
 class JwksCachingConformanceTest {
 
     private static RSAKey k1;
@@ -83,16 +90,54 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: a second lookup within key_ttl is served from cache")
+    @DisplayName("row 2: a second lookup of the same issuer, kid and alg within key_ttl is served from cache")
     void row2() {
         try (StubZone zone = zone(k1)) {
             JwksKeyring keyring = keyring(zone);
-            keyring.resolve(zone.issuer(), "k1");
+            PublicKey first = keyring.resolve(zone.issuer(), "k1", "RS256");
             clock.advance(Duration.ofMinutes(4));
-            keyring.resolve(zone.issuer(), "k1");
+            assertThat(keyring.resolve(zone.issuer(), "k1", "RS256")).isSameAs(first);
 
             assertThat(zone.requests()).hasSize(2);
         }
+    }
+
+    @Test
+    @DisplayName("a rediscovered JWKS endpoint replaces cached keys from the previous endpoint")
+    void rediscoveredJwksEndpointReplacesCachedKeys() throws Exception {
+        URI issuer = FakeZone.ISSUER;
+        var jwksPath = new AtomicReference<>("/old-jwks");
+        String oldJwks = jwks(k1);
+        RSAKey replacement = new RSAKey.Builder(k2.toRSAPublicKey()).keyID("k1").build();
+        String newJwks = jwks(replacement, k9);
+        KeycardHttpTransport transport = request -> {
+            String path = request.uri().getPath();
+            if (path.startsWith("/.well-known")) {
+                return FakeZone.json(
+                        "{\"issuer\":\"" + issuer + "\",\"jwks_uri\":\"" + issuer + jwksPath.get() + "\"}");
+            }
+            return FakeZone.json(
+                    switch (path) {
+                        case "/old-jwks" -> oldJwks;
+                        case "/new-jwks" -> newJwks;
+                        default -> throw new AssertionError("unexpected request: " + path);
+                    });
+        };
+        JwksKeyring keyring = JwksKeyring.builder()
+                .transport(transport)
+                .clock(clock)
+                .discoveryTtl(Duration.ofMinutes(1))
+                .keyTtl(Duration.ofMinutes(5))
+                .build();
+
+        PublicKey original = keyring.resolve(issuer, "k1", "RS256");
+        assertThat(original).isEqualTo(k1.toRSAPublicKey());
+        jwksPath.set("/new-jwks");
+        clock.advance(Duration.ofMinutes(2));
+
+        assertThat(keyring.resolve(issuer, "k1", "RS256")).isSameAs(original);
+        assertThat(keyring.resolve(issuer, "k9", "RS256")).isEqualTo(k9.toRSAPublicKey());
+        assertThat(keyring.resolve(issuer, "k1", "RS256")).isEqualTo(replacement.toRSAPublicKey());
     }
 
     @Test
@@ -194,7 +239,7 @@ class JwksCachingConformanceTest {
             List<Future<PublicKey>> lookups = new ArrayList<>();
             for (int i = 0; i < 8; i++) {
                 String kid = i % 2 == 0 ? "k1" : "k2";
-                lookups.add(pool.submit(() -> keyring.resolve(FakeZone.ISSUER, kid)));
+                lookups.add(pool.submit(() -> keyring.resolve(FakeZone.ISSUER, kid, "RS256")));
             }
             Thread.sleep(200);
             release.countDown();
@@ -349,6 +394,37 @@ class JwksCachingConformanceTest {
     }
 
     @Test
+    @DisplayName("invalidating an issuer drops cached keys from its previous JWKS endpoint")
+    void invalidateDropsKeysFromPreviousEndpoint() throws Exception {
+        try (StubZone zone = zone(k1)) {
+            URI issuer = zone.issuer();
+            String alternatePath = "/alternate-jwks";
+            zone.respond("GET", alternatePath, 200, jwks(k2));
+            JwksKeyring keyring = JwksKeyring.builder()
+                    .clock(clock)
+                    .discoveryTtl(Duration.ofMinutes(1))
+                    .build();
+
+            assertThat(keyring.resolve(issuer, "k1", "RS256")).isEqualTo(k1.toRSAPublicKey());
+            zone.respond(
+                    "GET",
+                    StubZone.DISCOVERY_PATH,
+                    200,
+                    "{\"issuer\":\"" + issuer + "\",\"jwks_uri\":\"" + issuer + alternatePath + "\"}");
+            clock.advance(Duration.ofMinutes(2));
+            assertThat(keyring.resolve(issuer, "k2", "RS256")).isEqualTo(k2.toRSAPublicKey());
+
+            keyring.invalidate(URI.create(issuer + "/"));
+            RSAKey replacement =
+                    new RSAKey.Builder(k2.toRSAPublicKey()).keyID("k1").build();
+            zone.serveDiscovery();
+            serveJwks(zone, replacement, k9);
+            assertThat(keyring.resolve(issuer, "k9", "RS256")).isEqualTo(k9.toRSAPublicKey());
+            assertThat(keyring.resolve(issuer, "k1", "RS256")).isEqualTo(replacement.toRSAPublicKey());
+        }
+    }
+
+    @Test
     @DisplayName("row 19: a cooldown of 0 fetches on every unknown-kid lookup")
     void row19() {
         try (StubZone zone = zone(k1)) {
@@ -372,7 +448,7 @@ class JwksCachingConformanceTest {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("GET", StubZone.JWKS_PATH, 200, jwksWith(k1, List.of(akpEntry("k2"))));
 
-            assertThat(keyring(zone).resolve(zone.issuer(), "k1")).isEqualTo(k1.toRSAPublicKey());
+            assertThat(keyring(zone).resolve(zone.issuer(), "k1", "RS256")).isEqualTo(k1.toRSAPublicKey());
         }
     }
 
@@ -383,7 +459,7 @@ class JwksCachingConformanceTest {
             zone.respond("GET", StubZone.JWKS_PATH, 200, jwksWith(k1, List.of(akpEntry("k2"))));
             JwksKeyring keyring = keyring(zone);
 
-            assertThatThrownBy(() -> keyring.resolve(zone.issuer(), "k2"))
+            assertThatThrownBy(() -> keyring.resolve(zone.issuer(), "k2", "RS256"))
                     .isInstanceOfSatisfying(
                             JwksException.KeyNotFound.class,
                             e -> assertThat(e.retryable()).isFalse());
@@ -399,6 +475,11 @@ class JwksCachingConformanceTest {
             assertThatThrownBy(() -> verifier.verify(token))
                     .isInstanceOf(InvalidTokenException.class)
                     .hasCauseInstanceOf(JwksException.KeyNotFound.class);
+            int requests = zone.requests().size();
+            assertThatThrownBy(() -> verifier.verify(MlDsaVectors.token(ML_DSA_44)))
+                    .isInstanceOf(InvalidTokenException.class)
+                    .hasMessageContaining("algorithm ML-DSA-44 is not allowed");
+            assertThat(zone.requests()).hasSize(requests);
         }
     }
 
@@ -440,9 +521,114 @@ class JwksCachingConformanceTest {
                     Map.of("keys", List.of(unusable, k1.toPublicJWK().toJSONObject())));
             zone.respond("GET", StubZone.JWKS_PATH, 200, jwks);
 
-            assertThat(keyring(zone).resolve(zone.issuer(), "k1")).isEqualTo(k1.toRSAPublicKey());
+            assertThat(keyring(zone).resolve(zone.issuer(), "k1", "RS256")).isEqualTo(k1.toRSAPublicKey());
             assertThat(zone.requests(StubZone.JWKS_PATH)).hasSize(1);
         }
+    }
+
+    @Test
+    @DisplayName("row 23b: RSA and ML-DSA tokens sharing a kid verify with one fetch")
+    void row23b() throws Exception {
+        String kid = MlDsaVectors.kid(ML_DSA_44);
+        Map<String, Object> rsa = new LinkedHashMap<>(k1.toPublicJWK().toJSONObject());
+        rsa.put("kid", kid);
+        FakeZone zone = new FakeZone(MlDsaVectors.ISSUER, List.of(MlDsaVectors.jwk(ML_DSA_44), rsa));
+        JwksKeyring keyring = zone.keyring(MlDsaVectors.CLOCK);
+        String rsaToken = JwtSigner.of(new SigningKey(k1.toRSAPrivateKey(), kid, MlDsaVectors.ISSUER))
+                .sign(MlDsaVectors.claims());
+        JwtVerifier.Builder builder = JwtVerifier.builder(MlDsaVectors.ISSUER)
+                .audiences(MlDsaVectors.AUDIENCE)
+                .clock(MlDsaVectors.CLOCK)
+                .keyring(keyring);
+
+        assertThat(builder.build().verify(rsaToken)).isEqualTo(MlDsaVectors.claims());
+        JwtVerifier mixed = builder.algorithms("RS256", ML_DSA_44).build();
+        assertThat(mixed.verify(MlDsaVectors.token(ML_DSA_44))).isEqualTo(MlDsaVectors.claims());
+        assertThat(mixed.verify(rsaToken)).isEqualTo(MlDsaVectors.claims());
+        assertThat(zone.jwksFetches).hasValue(1);
+    }
+
+    @Test
+    @DisplayName("row 23c: an algorithm mismatch for a known kid does not refetch a fresh key set")
+    void row23c() {
+        try (StubZone zone = StubZone.start().serveDiscovery()) {
+            zone.respond("GET", StubZone.JWKS_PATH, 200, rawJwks(List.of(MlDsaVectors.jwk(ML_DSA_44))));
+            JwksKeyring keyring = keyring(zone);
+            String kid = MlDsaVectors.kid(ML_DSA_44);
+
+            assertThat(keyring.resolve(zone.issuer(), kid, ML_DSA_44)).isNotNull();
+            clock.advance(JwksKeyring.DEFAULT_JWKS_REFETCH_COOLDOWN);
+            assertThatThrownBy(() -> keyring.resolve(zone.issuer(), kid, ML_DSA_65))
+                    .isInstanceOf(JwksException.KeyNotFound.class);
+            assertThat(zone.requests(StubZone.JWKS_PATH)).hasSize(1);
+        }
+    }
+
+    @Test
+    @DisplayName("row 23d: an EC key without alg still needs the ES256 curve")
+    void row23d() throws Exception {
+        try (StubZone zone = StubZone.start().serveDiscovery()) {
+            Map<String, Object> p384 = new ECKeyGenerator(Curve.P_384)
+                    .keyID("ec")
+                    .generate()
+                    .toPublicJWK()
+                    .toJSONObject();
+            zone.respond("GET", StubZone.JWKS_PATH, 200, rawJwks(List.of(p384)));
+
+            assertThatThrownBy(() -> keyring(zone).resolve(zone.issuer(), "ec", "ES256"))
+                    .isInstanceOf(JwksException.KeyNotFound.class);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {ML_DSA_44, ML_DSA_65, ML_DSA_87})
+    @DisplayName("row 24: each valid public AKP vector imports under its declared algorithm")
+    void row24(String algorithm) {
+        try (StubZone zone = StubZone.start().serveDiscovery()) {
+            zone.respond("GET", StubZone.JWKS_PATH, 200, jwksWith(k1, List.of(MlDsaVectors.jwk(algorithm))));
+            PublicKey key = keyring(zone).resolve(zone.issuer(), MlDsaVectors.kid(algorithm), algorithm);
+
+            assertThat(key.getAlgorithm()).isEqualTo(algorithm);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"malformed", "wrong length", "priv", "missing alg"})
+    @DisplayName("row 25: a malformed AKP entry is skipped without hiding the RSA key")
+    void row25(String defect) throws Exception {
+        Map<String, Object> akp = new LinkedHashMap<>(MlDsaVectors.jwk(ML_DSA_65));
+        switch (defect) {
+            case "malformed" -> akp.put("pub", "*");
+            case "wrong length" -> akp.put("pub", "AQID");
+            case "priv" -> akp.put("priv", null);
+            case "missing alg" -> akp.remove("alg");
+            default -> throw new AssertionError(defect);
+        }
+        assertSkipsAkp(akp);
+    }
+
+    @Test
+    @DisplayName("row 26: an AKP entry whose alg is not implemented is skipped")
+    void row26() throws Exception {
+        Map<String, Object> akp = new LinkedHashMap<>(MlDsaVectors.jwk(ML_DSA_65));
+        akp.put("alg", "unsupported");
+        assertSkipsAkp(akp);
+    }
+
+    private void assertSkipsAkp(Map<String, Object> akp) throws Exception {
+        try (StubZone zone = StubZone.start().serveDiscovery()) {
+            zone.respond("GET", StubZone.JWKS_PATH, 200, jwksWith(k1, List.of(akp)));
+            JwksKeyring keyring = keyring(zone);
+
+            assertThat(keyring.resolve(zone.issuer(), "k1", "RS256")).isEqualTo(k1.toRSAPublicKey());
+            assertThatThrownBy(() -> keyring.resolve(zone.issuer(), (String) akp.get("kid"), ML_DSA_65))
+                    .isInstanceOf(JwksException.KeyNotFound.class);
+            assertThat(zone.requests(StubZone.JWKS_PATH)).hasSize(1);
+        }
+    }
+
+    private static String rawJwks(List<Map<String, Object>> entries) {
+        return JSONObjectUtils.toJSONString(Map.of("keys", entries));
     }
 
     static Stream<Arguments> unusableEntries() {
@@ -541,6 +727,7 @@ class JwksCachingConformanceTest {
 
         static final URI ISSUER = URI.create("https://acme.keycard.cloud");
 
+        final URI issuer;
         final String jwks;
         final AtomicInteger discoveries = new AtomicInteger();
         final AtomicInteger jwksFetches = new AtomicInteger();
@@ -553,10 +740,16 @@ class JwksCachingConformanceTest {
         boolean throttleFirstJwks;
 
         FakeZone(RSAKey... keys) {
+            this.issuer = ISSUER;
             this.jwks = jwks(keys);
         }
 
-        JwksKeyring keyring(TestClock clock) {
+        FakeZone(URI issuer, List<Map<String, Object>> entries) {
+            this.issuer = issuer;
+            this.jwks = rawJwks(entries);
+        }
+
+        JwksKeyring keyring(Clock clock) {
             KeycardHttpTransport transport = request -> {
                 String path = request.uri().getPath();
                 log.add(path);
@@ -565,7 +758,7 @@ class JwksCachingConformanceTest {
                     if (failDiscoveryTimes.getAndDecrement() > 0) {
                         throw new NetworkException("refused", new ConnectException("refused"));
                     }
-                    return json("{\"issuer\":\"" + ISSUER + "\",\"jwks_uri\":\"" + ISSUER + "/jwks.json\"}");
+                    return json("{\"issuer\":\"" + issuer + "\",\"jwks_uri\":\"" + issuer + "/jwks.json\"}");
                 }
                 int n = jwksFetches.incrementAndGet();
                 if (throttleFirstJwks && n == 1) {

@@ -187,7 +187,8 @@ Found by implementing the contracts from scratch and running them live. None are
 Java's expression choices and their reasons are in [idiom-profile.md](idiom-profile.md):
 sync and blocking APIs (virtual threads give cheap blocking), builders and records, unchecked
 exceptions rooted at `KeycardException` with a final `retryable()`, `java.net.http` behind a
-transport interface, Nimbus as the only runtime dependency of the core, no Jackson in the core,
+transport interface, Nimbus for classical JWTs and Bouncy Castle's lightweight API for ML-DSA,
+no Jackson in the core,
 thread interruption for cancellation, and a separate `ClientAuthenticator` interface for
 client authentication.
 
