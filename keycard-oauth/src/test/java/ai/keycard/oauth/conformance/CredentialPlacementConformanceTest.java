@@ -373,8 +373,8 @@ class CredentialPlacementConformanceTest {
                         "43",
                         List.of(
                                 "{\"token_type\": \"Basic\", \"access_token\": \"" + SECRET + "\"}",
-                                "{\"token_type\": \"Basic\", \"user_id\": \"id-0123:b\", \"access_token\": \""
-                                        + SECRET + "\"}"),
+                                "{\"token_type\": \"Basic\", \"user_id\": \"id-0123:b\", \"access_token\": \"" + SECRET
+                                        + "\"}"),
                         Reason.INVALID_CREDENTIAL,
                         standard),
                 new Refusal(

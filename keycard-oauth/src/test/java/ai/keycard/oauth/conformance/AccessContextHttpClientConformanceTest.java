@@ -276,8 +276,8 @@ class AccessContextHttpClientConformanceTest {
         context.setResourceError(
                 "http://api.example", new OAuthErrorException("denied", 400, "{}", "access_denied", null, null));
 
-        assertThatThrownBy(() -> send(
-                        context.httpClientBuilder().baseClient(base).build(), get("http://api.example/x")))
+        assertThatThrownBy(
+                        () -> send(context.httpClientBuilder().baseClient(base).build(), get("http://api.example/x")))
                 .isInstanceOfSatisfying(
                         ResourceAccessException.class,
                         e -> assertThat(e.errorType()).isEqualTo(ErrorType.RESOURCE_ERROR));
@@ -699,9 +699,7 @@ class AccessContextHttpClientConformanceTest {
 
             assertThat(base.requests()).as(c.name()).hasSize(c.sent());
             CompletableFuture<?> last = base.held().get(c.sent() - 1).future();
-            assertThat(last.isCancelled())
-                    .as(c.name())
-                    .isEqualTo(c.async() == ScriptedHttpClient.Async.HELD);
+            assertThat(last.isCancelled()).as(c.name()).isEqualTo(c.async() == ScriptedHttpClient.Async.HELD);
             assertThat(result).as(c.name()).isCancelled();
         }
     }
@@ -839,7 +837,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("like Redirect.NORMAL, a redirect from https to http, or to another scheme, is returned without being followed")
+    @DisplayName(
+            "like Redirect.NORMAL, a redirect from https to http, or to another scheme, is returned without being followed")
     void schemeChangesFollowRedirectNormal() throws Exception {
         for (String location : List.of("http://other.example/x", "ftp://other.example/x")) {
             ScriptedHttpClient base = redirecting(Map.of("https://other.example/x", location));
