@@ -1,3 +1,6 @@
+## v0.12.0 (2026-12-08)
+- feat(oauth): verify ML-DSA tokens with algorithm-aware JWKS (#59)
+
 ## v0.11.1 (2026-12-03)
 - fix(oauth): skip JWKS entries the keyring cannot use (SDK-190) (#54)
 
