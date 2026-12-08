@@ -185,4 +185,22 @@ class RequestUrisTest {
     void validOrigin(String uri, boolean expected) {
         assertThat(RequestUris.validOrigin(URI.create(uri))).isEqualTo(expected);
     }
+
+    /** Removing {@code api_key} from a {@code Location} value, which need not parse as a URI. */
+    static Stream<Arguments> referencesWithoutApiKey() {
+        return Stream.of(
+                Arguments.of("/a b?api_key=k&y=1", "/a b?y=1"),
+                Arguments.of("?api_key=k", ""),
+                Arguments.of("/x?%zz=1&api_key=k#f", "/x?%zz=1#f"),
+                Arguments.of("/x?api%5Fkey=k&%5Fkey", "/x?%5Fkey"),
+                Arguments.of("/x#?api_key=k", "/x#?api_key=k"),
+                Arguments.of("/x", "/x"));
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @MethodSource("referencesWithoutApiKey")
+    void referenceWithoutQueryParameters(String reference, String expected) {
+        assertThat(RequestUris.withoutQueryParameters(reference, java.util.Set.of("api_key")))
+                .isEqualTo(expected);
+    }
 }

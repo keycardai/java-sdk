@@ -836,8 +836,67 @@ class AccessContextHttpClientConformanceTest {
         assertThat(previous.statusCode()).isEqualTo(302);
         assertThat(previous.body()).isNull();
         assertThat(previous.uri()).hasToString(API + "/old");
-        assertThat(previous.headers().allValues("Location")).containsExactly(API + "/mcp");
+        assertThat(previous.headers().allValues("Location")).containsExactly("/mcp");
         assertThat(previous.previousResponse()).isEmpty();
+    }
+
+    /**
+     * A request with a query credential over the JDK client: its path, the server's {@code
+     * Location} for {@code /start}, and the URL of each response from the first to the last.
+     */
+    record QueryResponse(String name, String path, String location, List<String> uris, int status) {}
+
+    /**
+     * The JDK client keeps the URL it sent in its response. Every response, request, earlier
+     * response and printed form the caller can reach must leave out the query credential.
+     */
+    @Test
+    @DisplayName("over the JDK client, no response the caller gets holds a query credential")
+    void responsesOmitQueryCredential() throws Exception {
+        List<QueryResponse> cases = List.of(
+                new QueryResponse("a plain 200", "/a/x?y=1", "/unused", List.of("/a/x?y=1"), 200),
+                new QueryResponse(
+                        "a followed redirect",
+                        "/start",
+                        "/a/x?api_key=" + SECRET + "&y=1",
+                        List.of("/start", "/a/x?y=1"),
+                        200),
+                new QueryResponse(
+                        "a redirect returned without being followed",
+                        "/start",
+                        "/a b?api_key=" + SECRET + "&y=1",
+                        List.of("/start"),
+                        302));
+        for (QueryResponse c : cases) {
+            for (boolean async : List.of(false, true)) {
+                String label = c.name() + (async ? ", sendAsync" : ", send");
+                try (RawHttpServer server = new RawHttpServer(c.location())) {
+                    HttpClient client = new AccessContext(Map.of(server.origin(), QUERY_SECRET)).httpClient();
+                    HttpRequest request = get(server.origin() + c.path());
+
+                    HttpResponse<String> response = async
+                            ? client.sendAsync(request, BodyHandlers.ofString()).join()
+                            : send(client, request);
+
+                    assertThat(server.heads())
+                            .as(label)
+                            .extracting(RawHttpServer.Head::target)
+                            .allSatisfy(target -> assertThat(target).contains("api_key=" + SECRET));
+                    assertThat(response.statusCode()).as(label).isEqualTo(c.status());
+                    List<String> uris = new ArrayList<>();
+                    for (HttpResponse<String> r = response;
+                            r != null;
+                            r = r.previousResponse().orElse(null)) {
+                        uris.add(0, r.uri().toString().substring(server.origin().length()));
+                        assertThat(r.request().uri()).as(label).isEqualTo(r.uri());
+                        assertThat(r.toString()).as(label).doesNotContain(SECRET, "api_key");
+                        assertThat(r.request().toString()).as(label).doesNotContain(SECRET, "api_key");
+                        assertThat(r.headers().map().toString()).as(label).doesNotContain(SECRET, "api_key");
+                    }
+                    assertThat(uris).as(label).isEqualTo(c.uris());
+                }
+            }
+        }
     }
 
     @Test
@@ -1266,18 +1325,24 @@ class AccessContextHttpClientConformanceTest {
         assertThat(base.only().headers().allValues("X-API-Key")).containsExactly("k");
     }
 
+    /** A 302 with these response headers, and the headers the caller gets. */
+    record UnusableLocation(Map<String, List<String>> sent, Map<String, List<String>> returned) {}
+
     @Test
-    @DisplayName("a redirect without a Location, or whose Location is not a URI, is returned unchanged")
+    @DisplayName("a redirect without a Location, or whose Location is not a URI, is returned without placed parameters")
     void redirectWithoutUsableLocation() throws Exception {
-        List<Map<String, List<String>>> headers = List.of(Map.of(), Map.of("Location", List.of("/a b?api_key=x")));
-        for (Map<String, List<String>> replyHeaders : headers) {
-            ScriptedHttpClient base = new ScriptedHttpClient(request -> new Reply(302, replyHeaders, "moved"));
+        List<UnusableLocation> cases = List.of(
+                new UnusableLocation(Map.of(), Map.of()),
+                new UnusableLocation(
+                        Map.of("Location", List.of("/a b?api_key=x&y=1")), Map.of("Location", List.of("/a b?y=1"))));
+        for (UnusableLocation c : cases) {
+            ScriptedHttpClient base = new ScriptedHttpClient(request -> new Reply(302, c.sent(), "moved"));
 
             HttpResponse<String> response = send(client(Map.of(API, QUERY_K), base), get(API + "/x"));
 
-            assertThat(response.statusCode()).as(replyHeaders.toString()).isEqualTo(302);
-            assertThat(response.headers().map()).as(replyHeaders.toString()).isEqualTo(replyHeaders);
-            assertThat(base.requests()).as(replyHeaders.toString()).hasSize(1);
+            assertThat(response.statusCode()).as(c.toString()).isEqualTo(302);
+            assertThat(response.headers().map()).as(c.toString()).isEqualTo(c.returned());
+            assertThat(base.requests()).as(c.toString()).hasSize(1);
         }
     }
 

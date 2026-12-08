@@ -14,7 +14,7 @@ import java.util.List;
 
 /**
  * An HTTP/1.1 server on a plain socket. It records each request head as the bytes arrived, so a
- * test sees the request target the JDK client wrote. It answers {@code /start} with a 302 whose
+ * test sees the request target the JDK client wrote. It answers the path {@code /start} with a 302 whose
  * {@code Location} is written byte for byte, and any other request with 200.
  */
 final class RawHttpServer implements AutoCloseable {
@@ -78,7 +78,7 @@ final class RawHttpServer implements AutoCloseable {
                     continue;
                 }
                 heads.add(head);
-                String response = head.target().equals("/start")
+                String response = head.target().split("\\?", 2)[0].equals("/start")
                         ? "HTTP/1.1 302 Found\r\nLocation: " + location
                                 + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                         : "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok";

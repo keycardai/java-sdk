@@ -155,12 +155,23 @@ final class RequestUris {
      * with case. The other parameters keep their order and their bytes.
      */
     static URI withoutQueryParameters(URI uri, Collection<String> names) {
-        String rawQuery = uri.getRawQuery();
-        if (names.isEmpty() || rawQuery == null) {
-            return uri;
+        return URI.create(withoutQueryParameters(uri.toString(), names));
+    }
+
+    /**
+     * Removes every query parameter whose form-decoded name equals one of {@code names} from a URL
+     * reference, such as a {@code Location} value. The reference does not have to parse as a URI.
+     * The rest keeps its bytes. A name with a malformed escape is compared as written.
+     */
+    static String withoutQueryParameters(String reference, Collection<String> names) {
+        int question = reference.indexOf('?');
+        int hash = reference.indexOf('#');
+        if (names.isEmpty() || question < 0 || (hash >= 0 && hash < question)) {
+            return reference;
         }
+        int end = hash < 0 ? reference.length() : hash;
         List<String> kept = new ArrayList<>();
-        for (String parameter : rawQuery.split("&", -1)) {
+        for (String parameter : reference.substring(question + 1, end).split("&", -1)) {
             if (!names.contains(formDecodedName(parameter))) {
                 kept.add(parameter);
             }
@@ -168,7 +179,9 @@ final class RequestUris {
         if (kept.size() == 1 && kept.get(0).isEmpty()) {
             kept.clear();
         }
-        return withRawQuery(uri, kept.isEmpty() ? null : String.join("&", kept));
+        return reference.substring(0, question)
+                + (kept.isEmpty() ? "" : "?" + String.join("&", kept))
+                + reference.substring(end);
     }
 
     /** Appends {@code name=value}, form-encoded, after the existing parameters. */
@@ -278,13 +291,15 @@ final class RequestUris {
                 + (uri.getRawFragment() == null ? "" : "#" + uri.getRawFragment()));
     }
 
-    /**
-     * The form-decoded name of a raw query parameter. {@link URI} refuses a malformed escape, so
-     * decoding a name from a URI does not fail.
-     */
+    /** The form-decoded name of a raw query parameter, or the name as written when it has a malformed escape. */
     private static String formDecodedName(String parameter) {
         int eq = parameter.indexOf('=');
-        return URLDecoder.decode(eq < 0 ? parameter : parameter.substring(0, eq), StandardCharsets.UTF_8);
+        String rawName = eq < 0 ? parameter : parameter.substring(0, eq);
+        try {
+            return URLDecoder.decode(rawName, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return rawName;
+        }
     }
 
     /** The byte a {@code %XX} escape at {@code i} encodes, or -1 when there is no valid escape. */

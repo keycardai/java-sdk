@@ -316,7 +316,7 @@ final class CredentialHttpClient extends HttpClient {
                         return BodySubscribers.<T>replacing(null);
                     }
                 }
-                HttpHeaders headers = sanitize(info.headers(), hop.uri());
+                HttpHeaders headers = sanitize(info.headers());
                 BodySubscriber<T> body = handler.apply(new Info(info, headers));
                 if (!redirect) {
                     return body;
@@ -534,25 +534,21 @@ final class CredentialHttpClient extends HttpClient {
         }
 
         private HttpHeaders sanitize(HttpResponse<T> response) {
-            return sanitize(response.headers(), response.uri());
+            return sanitize(response.headers());
         }
 
-        /** Response headers with the placed query parameters removed from {@code Location}. */
-        private HttpHeaders sanitize(HttpHeaders responseHeaders, URI uri) {
+        /**
+         * Response headers with the placed query parameters removed from {@code Location}, whether
+         * or not it parses as a URI.
+         */
+        private HttpHeaders sanitize(HttpHeaders responseHeaders) {
             Optional<String> location = responseHeaders.firstValue("Location");
             if (queryNames.isEmpty() || location.isEmpty()) {
                 return responseHeaders;
             }
-            URI target = RequestUris.resolve(uri, location.get());
-            if (target == null) {
-                return responseHeaders;
-            }
             Map<String, List<String>> headers = new LinkedHashMap<>(responseHeaders.map());
             headers.keySet().removeIf(name -> Ascii.equalsIgnoreCase(name, "Location"));
-            headers.put(
-                    "Location",
-                    List.of(RequestUris.withoutQueryParameters(target, queryNames)
-                            .toString()));
+            headers.put("Location", List.of(RequestUris.withoutQueryParameters(location.get(), queryNames)));
             return HttpHeaders.of(headers, (name, value) -> true);
         }
 
