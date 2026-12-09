@@ -18,6 +18,7 @@ import ai.keycard.oauth.testing.StubZone;
 import ai.keycard.oauth.testing.StubZone.StubResponse;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.ConnectException;
 import java.net.ServerSocket;
 import java.net.URI;
@@ -368,8 +369,8 @@ class AccessContextHttpClientConformanceTest {
     record BaseFailure(
             String name,
             TokenResponse token,
-            Function<HttpRequest, IOException> failure,
-            Class<? extends IOException> type,
+            Function<HttpRequest, Exception> failure,
+            Class<? extends Exception> type,
             boolean withheld) {}
 
     @Test
@@ -426,13 +427,46 @@ class AccessContextHttpClientConformanceTest {
                         header,
                         request -> new IOException("reset to " + request.uri()),
                         IOException.class,
+                        false),
+                new BaseFailure(
+                        "an unchecked I/O failure",
+                        QUERY_SECRET,
+                        request -> new UncheckedIOException(new ConnectException("to " + request.uri())),
+                        UncheckedIOException.class,
+                        true),
+                new BaseFailure(
+                        "an illegal argument",
+                        QUERY_SECRET,
+                        request -> new IllegalArgumentException("bad request " + request.uri()),
+                        IllegalArgumentException.class,
+                        true),
+                new BaseFailure(
+                        "an illegal state",
+                        bearer,
+                        request -> new IllegalStateException("closed with " + SECRET),
+                        IllegalStateException.class,
+                        true),
+                new BaseFailure(
+                        "another unchecked failure",
+                        QUERY_SECRET,
+                        request -> new UnsupportedOperationException("unsupported " + request.uri()),
+                        RuntimeException.class,
+                        true),
+                new BaseFailure(
+                        "a header credential and an unchecked message without it",
+                        header,
+                        request -> new IllegalStateException("closed " + request.uri()),
+                        IllegalStateException.class,
                         false));
         for (BaseFailure c : cases) {
-            List<IOException> thrown = new ArrayList<>();
+            List<Exception> thrown = new ArrayList<>();
             ScriptedHttpClient base = new ScriptedHttpClient(request -> {
-                IOException failure = c.failure().apply(request);
+                Exception failure = c.failure().apply(request);
                 thrown.add(failure);
-                throw failure;
+                if (failure instanceof IOException io) {
+                    throw io;
+                }
+                throw (RuntimeException) failure;
             });
 
             Throwable caught = catchThrowable(() -> send(client(Map.of(API, c.token()), base), get(API + "/mcp")));
@@ -449,13 +483,22 @@ class AccessContextHttpClientConformanceTest {
                 assertThat(caught).as(c.name()).isSameAs(thrown.get(0));
                 continue;
             }
+            String withheld =
+                    "the request to " + API + " failed; the error message is withheld because it held the credential";
             assertThat(caught)
                     .as(c.name())
                     .isExactlyInstanceOf(c.type())
-                    .hasMessage("the request to " + API
-                            + " failed; the error message is withheld because it held the credential")
-                    .hasNoCause()
+                    .hasMessage(withheld)
                     .satisfies(e -> assertNoSecretInChain(e));
+            if (caught instanceof UncheckedIOException) {
+                assertThat(caught.getCause())
+                        .as(c.name())
+                        .isExactlyInstanceOf(ConnectException.class)
+                        .hasMessage(withheld)
+                        .hasNoCause();
+            } else {
+                assertThat(caught).as(c.name()).hasNoCause();
+            }
         }
     }
 
@@ -1363,40 +1406,68 @@ class AccessContextHttpClientConformanceTest {
         assertThat(base.requests()).isEmpty();
     }
 
-    /** A base client's {@code sendAsync} failure and the cause the caller's future fails with. */
-    record AsyncFailure(String name, @Nullable RuntimeException unchecked, boolean scrubbed) {}
+    /**
+     * A base client's {@code sendAsync} failure for a request to {@code API/mcp}, and the cause the
+     * caller's future fails with: an exception of {@code type} whose message is withheld, or the
+     * same exception when {@code type} is null.
+     */
+    record AsyncFailure(
+            String name,
+            Function<HttpRequest, Exception> failure,
+            @Nullable Class<? extends Exception> type) {}
 
     @Test
     @DisplayName("sendAsync withholds a base failure that holds the credential, and passes other failures through")
     void sendAsyncBaseFailures() {
         List<AsyncFailure> cases = List.of(
-                new AsyncFailure("an I/O failure with the URL", null, true),
-                new AsyncFailure("an unchecked failure", new IllegalStateException("closed"), false));
-        for (ScriptedHttpClient.Async async :
-                List.of(ScriptedHttpClient.Async.IMMEDIATE, ScriptedHttpClient.Async.DEPENDENT)) {
-            for (AsyncFailure c : cases) {
-                String label = c.name() + ", " + async;
-                ScriptedHttpClient base = new ScriptedHttpClient(request -> {
-                            RuntimeException unchecked = c.unchecked();
-                            if (unchecked != null) {
-                                throw unchecked;
-                            }
-                            throw new ConnectException("could not connect to " + request.uri());
-                        })
-                        .async(async);
+                new AsyncFailure(
+                        "an I/O failure with the URL",
+                        request -> new ConnectException("could not connect to " + request.uri()),
+                        ConnectException.class),
+                new AsyncFailure(
+                        "an unchecked failure with the URL",
+                        request -> new IllegalStateException("closed: " + request.uri()),
+                        IllegalStateException.class),
+                new AsyncFailure("an unchecked failure", request -> new IllegalStateException("closed"), null));
+        for (ScriptedHttpClient.Async async : List.of(
+                ScriptedHttpClient.Async.IMMEDIATE,
+                ScriptedHttpClient.Async.DEPENDENT,
+                ScriptedHttpClient.Async.THROWING)) {
+            for (String path : List.of("/mcp", "/old")) {
+                for (AsyncFailure c : cases) {
+                    String label = c.name() + ", " + async + ", " + path;
+                    List<Exception> thrown = new ArrayList<>();
+                    ScriptedHttpClient base = new ScriptedHttpClient(request -> {
+                                if (request.uri().getPath().equals("/old")) {
+                                    return Reply.redirect("/mcp");
+                                }
+                                Exception failure = c.failure().apply(request);
+                                thrown.add(failure);
+                                if (failure instanceof IOException io) {
+                                    throw io;
+                                }
+                                throw (RuntimeException) failure;
+                            })
+                            .async(async);
 
-                Throwable cause = catchThrowable(() -> client(Map.of(API, QUERY_SECRET), base)
-                                .sendAsync(get(API + "/mcp"), BodyHandlers.ofString())
-                                .join())
-                        .getCause();
+                    CompletableFuture<HttpResponse<String>> result =
+                            client(Map.of(API, QUERY_SECRET), base).sendAsync(get(API + path), BodyHandlers.ofString());
 
-                if (c.scrubbed()) {
-                    assertThat(cause)
+                    assertThat(result).as(label).isCompletedExceptionally();
+                    Throwable cause = catchThrowable(result::join).getCause();
+                    assertThat(base.requests().get(base.requests().size() - 1).uri())
                             .as(label)
-                            .isExactlyInstanceOf(ConnectException.class)
-                            .satisfies(e -> assertNoSecretInChain(e));
-                } else {
-                    assertThat(cause).as(label).isSameAs(c.unchecked());
+                            .hasToString(API + "/mcp?api_key=" + SECRET);
+                    if (c.type() == null) {
+                        assertThat(cause).as(label).isSameAs(thrown.get(0));
+                    } else {
+                        assertThat(cause)
+                                .as(label)
+                                .isExactlyInstanceOf(c.type())
+                                .hasMessage("the request to " + API
+                                        + " failed; the error message is withheld because it held the credential")
+                                .hasNoCause();
+                    }
                 }
             }
         }

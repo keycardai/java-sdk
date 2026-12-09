@@ -2,6 +2,7 @@ package ai.keycard.oauth;
 
 import ai.keycard.oauth.CredentialPlacementException.Reason;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.Authenticator;
 import java.net.ConnectException;
 import java.net.CookieHandler;
@@ -85,6 +86,8 @@ final class CredentialHttpClient extends HttpClient {
                 response = base.send(hop, exchange.handler(hop));
             } catch (IOException e) {
                 throw exchange.scrub(e);
+            } catch (RuntimeException e) {
+                throw exchange.scrub(e);
             }
             HttpRequest next = exchange.next(response);
             if (next == null) {
@@ -132,16 +135,25 @@ final class CredentialHttpClient extends HttpClient {
         if (exchange.cancelled()) {
             return;
         }
-        CompletableFuture<HttpResponse<T>> sent = pushPromiseHandler == null
-                ? base.sendAsync(hop, exchange.handler(hop))
-                : base.sendAsync(hop, exchange.handler(hop), exchange.pushPromiseHandler(hop, pushPromiseHandler));
+        CompletableFuture<HttpResponse<T>> sent;
+        try {
+            sent = pushPromiseHandler == null
+                    ? base.sendAsync(hop, exchange.handler(hop))
+                    : base.sendAsync(hop, exchange.handler(hop), exchange.pushPromiseHandler(hop, pushPromiseHandler));
+        } catch (RuntimeException e) {
+            result.completeExceptionally(exchange.scrub(e));
+            return;
+        }
         exchange.inFlight(sent);
         sent.whenComplete((response, failure) -> {
             if (failure != null) {
                 Throwable cause = failure instanceof CompletionException && failure.getCause() != null
                         ? failure.getCause()
                         : failure;
-                result.completeExceptionally(cause instanceof IOException io ? exchange.scrub(io) : cause);
+                result.completeExceptionally(
+                        cause instanceof IOException io
+                                ? exchange.scrub(io)
+                                : cause instanceof RuntimeException unchecked ? exchange.scrub(unchecked) : cause);
                 return;
             }
             if (exchange.cancelled()) {
@@ -558,16 +570,10 @@ final class CredentialHttpClient extends HttpClient {
          * message names only the origin.
          */
         IOException scrub(IOException e) {
-            String url = current.uri().toString();
-            boolean leaks = false;
-            for (Throwable t = e; t != null && !leaks; t = t.getCause()) {
-                leaks = leaks(t.getMessage(), url);
-            }
-            if (!leaks) {
+            String message = withheld(e);
+            if (message == null) {
                 return e;
             }
-            String message = "the request to " + RequestUris.displayOrigin(current.uri())
-                    + " failed; the error message is withheld because it held the credential";
             IOException clean = e instanceof HttpConnectTimeoutException
                     ? new HttpConnectTimeoutException(message)
                     : e instanceof HttpTimeoutException
@@ -575,6 +581,44 @@ final class CredentialHttpClient extends HttpClient {
                             : e instanceof ConnectException ? new ConnectException(message) : new IOException(message);
             clean.setStackTrace(e.getStackTrace());
             return clean;
+        }
+
+        /**
+         * Returns the unchecked failure unchanged unless a message in its cause chain holds a
+         * secret or the hop's URL. Then it returns an exception whose message names only the
+         * origin: an {@link UncheckedIOException} around its scrubbed cause, an {@link
+         * IllegalArgumentException} or {@link IllegalStateException} without a cause, or a plain
+         * {@link RuntimeException} without a cause for any other type.
+         */
+        RuntimeException scrub(RuntimeException e) {
+            String message = withheld(e);
+            if (message == null) {
+                return e;
+            }
+            RuntimeException clean = e instanceof UncheckedIOException unchecked
+                    ? new UncheckedIOException(message, scrub(unchecked.getCause()))
+                    : e instanceof IllegalArgumentException
+                            ? new IllegalArgumentException(message)
+                            : e instanceof IllegalStateException
+                                    ? new IllegalStateException(message)
+                                    : new RuntimeException(message);
+            clean.setStackTrace(e.getStackTrace());
+            return clean;
+        }
+
+        /**
+         * The message that replaces {@code e} when a message in its cause chain holds a secret or
+         * the hop's URL, or null when none does.
+         */
+        private @Nullable String withheld(Throwable e) {
+            String url = current.uri().toString();
+            for (Throwable t = e; t != null; t = t.getCause()) {
+                if (leaks(t.getMessage(), url)) {
+                    return "the request to " + RequestUris.displayOrigin(current.uri())
+                            + " failed; the error message is withheld because it held the credential";
+                }
+            }
+            return null;
         }
 
         private boolean leaks(@Nullable String message, String url) {

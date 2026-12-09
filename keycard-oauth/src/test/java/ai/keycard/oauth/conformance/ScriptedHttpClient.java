@@ -65,13 +65,15 @@ final class ScriptedHttpClient extends HttpClient {
          * java.util.concurrent.CompletionException}, as it can from the JDK client.
          */
         DEPENDENT,
+        /** At once. An unchecked failure is thrown from {@code sendAsync} instead of failing the future. */
+        THROWING,
         /** When the test runs {@link Held#answer()}. Cancelling the future cancels the hop. */
         HELD,
         /** When the test runs {@link Held#answer()}. Cancelling the future has no effect. */
         HELD_UNCANCELLABLE
     }
 
-    /** Answers one request, or throws the IOException of a network failure. */
+    /** Answers one request, or throws the exception of a failure. */
     @FunctionalInterface
     interface Script {
         Reply answer(HttpRequest request) throws IOException;
@@ -190,7 +192,12 @@ final class ScriptedHttpClient extends HttpClient {
         CompletableFuture<HttpResponse<T>> future;
         try {
             future = CompletableFuture.completedFuture(send(request, handler));
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException e) {
+            future = CompletableFuture.failedFuture(e);
+        } catch (RuntimeException e) {
+            if (async == Async.THROWING) {
+                throw e;
+            }
             future = CompletableFuture.failedFuture(e);
         }
         return async == Async.DEPENDENT ? future.thenApply(response -> response) : future;
