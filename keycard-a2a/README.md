@@ -25,6 +25,11 @@ cache. The module has no dependency on an A2A SDK, so the agent you call can be 
 them; [examples/a2a-delegation](../examples/a2a-delegation) calls an agent on the official
 a2a-java codec.
 
+The target agent gets the exchanged token as `Authorization: Bearer`. If the zone returns any
+other `token_type`, such as `Keycard-API-Key`, `invoke` throws `A2aInvocationException` and does
+not call the agent. Its cause is a `CredentialPlacementException` with reason
+`unsupported_token_type`.
+
 The SDK's JDK transport limits decoded agent cards and invocation replies to 64 MiB, including
 one built with `httpClient(...)`. Use `maxPeerResponseBytes(int)` on either builder to set a
 positive byte limit. The option does not change the 1 MiB token exchange limit, and a custom

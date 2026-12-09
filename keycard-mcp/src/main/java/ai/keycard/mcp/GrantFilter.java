@@ -28,9 +28,11 @@ import org.jspecify.annotations.Nullable;
  * Filter grant = provider.grant("https://calendar.example", "https://mail.example")
  *         .withRequestScopes(Map.of("https://mail.example", "mail.read"));
  *
- * // in the handler
+ * // in the handler: send each token to its resource, as its token_type says
  * AccessContext access = KeycardRequest.accessContext(request).orElseThrow();
- * String token = access.access("https://calendar.example").accessToken();
+ * HttpResponse<String> events = access.httpClient()
+ *         .send(HttpRequest.newBuilder(URI.create("https://calendar.example/events")).build(),
+ *                 HttpResponse.BodyHandlers.ofString());
  * }</pre>
  *
  * <p>A request without a verified token is answered 401 with an RFC 6750 challenge and never

@@ -22,6 +22,30 @@ TokenResponse token = exchange.exchangeToken(userAccessToken, URI.create("https:
 
 The issued token's `sub` is still the user, and the zone records your application in `act`.
 
+## Send requests with exchanged tokens
+
+A token's `token_type` says how to send it: `Bearer`, `Basic`, or, for an API key or password
+the zone stores, `Keycard-API-Key` or `Keycard-Password` with a `method` that names the header,
+query parameter or cookie. `AccessContext.httpClient()` returns a `java.net.http.HttpClient` that
+sends each token to the resource it was granted for, in that form:
+
+```java
+AccessContext access = new AccessContext(Map.of("https://api.example.com", token));
+HttpResponse<String> response = access.httpClient()
+        .send(HttpRequest.newBuilder(URI.create("https://api.example.com/v1/items")).build(),
+                HttpResponse.BodyHandlers.ofString());
+```
+
+The client follows redirects itself. It sends the credential only while every hop stays under
+the resource. It refuses an `http` resource that is not loopback, a path with a `.` or `..`
+segment, and a redirect to another origin from a request with the credential. Each refusal throws a
+`CredentialPlacementException` with a `reason()`, and the client does not send the request. Use
+`access.httpClientBuilder()` to set a base client, for a proxy or mTLS, or stricter rules.
+
+`TokenPresentation.of(token)` returns the headers, query parameters and cookies without sending
+anything. If you send them yourself, check every redirect hop with
+`TokenPresentation.defaultAllowRedirect(from, to)` or a stricter rule.
+
 ## Credentials
 
 | Credential | Use it when |

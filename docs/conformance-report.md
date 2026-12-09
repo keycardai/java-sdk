@@ -10,7 +10,7 @@ section.
 | --- | --- |
 | Modules | `keycard-oauth`, `keycard-spiffe`, `keycard-mcp`, `keycard-a2a`, `keycard-spring-boot-starter` |
 | Capability specs covered | 21 of 24; 2 excluded on purpose, `delegated-access/as-itself` waits on the demand-gated agent integrations |
-| Unit tests | 310, in 28 suites; 25 are conformance suites mapped to spec Testing tables or the framework checklist |
+| Unit tests | 741, in 41 suites; 32 are conformance suites mapped to spec Testing tables or the framework checklist |
 | Live-zone rows | Last run November 10, 2026: 42 passing, 5 failing on zone behavior that differs from the spec, 7 not run (listed below). The templates eval now runs some of these rows live (listed below). |
 | Example selftests | 3 in CI, with no zone: an MCP Java SDK servlet server (12 checks), a Spring AI MCP server (9), and A2A delegation with agent B on a2a-java (10) |
 | Java versions | 17, 21 and 25 in CI; bytecode is `--release 17` |
@@ -26,21 +26,22 @@ rows, such as construction errors and Java-specific edges, named without a row n
 
 | Spec | Suite | Tests |
 | --- | --- | --- |
-| `base` (retryability, metadata caching, bounded requests) | `BaseRetryabilityConformanceTest`, `BaseMetadataCachingConformanceTest`, `BaseBoundedRequestsConformanceTest` | 27 |
-| `oauth-client/authorization-server-discovery` | `AuthorizationServerDiscoveryConformanceTest` | 12 |
-| `oauth-client/client-credentials` | `ClientCredentialsConformanceTest` | 17 |
-| `oauth-client/token-exchange` | `TokenExchangeConformanceTest`, `ActorTokenSourceTest` | 21 |
-| `oauth-client/authorization-code-pkce` | `AuthorizationCodePkceConformanceTest` | 14 |
+| `base` (retryability, metadata caching, bounded requests) | `BaseRetryabilityConformanceTest`, `BaseMetadataCachingConformanceTest`, `BaseBoundedRequestsConformanceTest` | 33 |
+| `oauth-client/authorization-server-discovery` | `AuthorizationServerDiscoveryConformanceTest` | 17 |
+| `oauth-client/client-credentials` | `ClientCredentialsConformanceTest` | 27 |
+| `oauth-client/token-exchange` | `TokenExchangeConformanceTest`, `ActorTokenSourceTest` | 39 |
+| `oauth-client/authorization-code-pkce` | `AuthorizationCodePkceConformanceTest` | 25 |
+| `oauth-client/credential-placement` | `CredentialPlacementConformanceTest`, `RequestUrisTest` | 166 |
 | `oauth-client/userinfo` | `UserInfoConformanceTest` | 5 |
-| `oauth-client/device-authorization` | `DeviceAuthorizationConformanceTest` | 28 |
+| `oauth-client/device-authorization` | `DeviceAuthorizationConformanceTest` | 35 |
 | `oauth-client/dynamic-client-registration` | `DynamicClientRegistrationConformanceTest` | 6 |
-| `application-credentials/client-secret` | `ClientSecretConformanceTest` | 9 |
-| `application-credentials/workload-identity` | `WorkloadIdentityConformanceTest` | 13 |
-| `application-credentials/web-identity` | `WebIdentityConformanceTest` | 13 |
+| `application-credentials/client-secret` | `ClientSecretConformanceTest` | 10 |
+| `application-credentials/workload-identity` | `WorkloadIdentityConformanceTest` | 19 |
+| `application-credentials/web-identity` | `WebIdentityConformanceTest` | 15 |
 | `application-credentials/credential-discovery` | `CredentialDiscoveryConformanceTest` | 25 |
 | `jwt-jwks/jwt-signing-and-verification` | `JwtSigningAndVerificationConformanceTest` | 16 |
-| `jwt-jwks/jwks-caching` | `JwksCachingConformanceTest` | 17 |
-| `delegated-access/access-context` | `AccessContextConformanceTest` | 9 |
+| `jwt-jwks/jwks-caching` | `JwksCachingConformanceTest` | 27 |
+| `delegated-access/access-context` | `AccessContextConformanceTest`, `AccessContextHttpClientConformanceTest` | 85 |
 | `delegated-access/impersonation` | `ImpersonationConformanceTest` | 5 |
 | `multi-zone-and-ops/multi-zone-support` | `MultiZoneSupportConformanceTest` | 7 |
 
@@ -48,13 +49,13 @@ rows, such as construction errors and Java-specific edges, named without a row n
 
 | Spec | Suite | Tests |
 | --- | --- | --- |
-| `application-credentials/workload-identity` (the SPIFFE source proposed in spec#104) | `SpiffeJwtSvidSourceTest` | 7 |
+| `application-credentials/workload-identity` (the SPIFFE source proposed in spec#104) | `SpiffeJwtSvidSourceTest` | 9 |
 
 ### keycard-mcp
 
 | Spec | Suite | Tests |
 | --- | --- | --- |
-| `server-bearer-auth/bearer-token-verification-middleware` | `BearerTokenVerificationMiddlewareConformanceTest` | 12 |
+| `server-bearer-auth/bearer-token-verification-middleware` | `BearerTokenVerificationMiddlewareConformanceTest` | 20 |
 | `server-bearer-auth/oauth-metadata-endpoints` | `OAuthMetadataEndpointsConformanceTest` | 8 |
 | `server-bearer-auth/route-level-auth-gating` | `RouteLevelAuthGatingConformanceTest` | 5 |
 | `delegated-access/grant-decorator` | `GrantDecoratorConformanceTest` | 10 |
@@ -63,13 +64,13 @@ rows, such as construction errors and Java-specific edges, named without a row n
 
 | Spec | Suite | Tests |
 | --- | --- | --- |
-| `a2a/a2a-delegation` | `A2aDelegationConformanceTest` | 9 |
+| `a2a/a2a-delegation` | `A2aDelegationConformanceTest` | 21 |
 
 ### keycard-spring-boot-starter
 
 | Spec | Suite | Tests |
 | --- | --- | --- |
-| FRAMEWORK-INTEGRATIONS.md checklist (bearer contract, metadata, grant) | `KeycardStarterConformanceTest` | 13 |
+| FRAMEWORK-INTEGRATIONS.md checklist (bearer contract, metadata, grant) | `KeycardStarterConformanceTest` | 35 |
 
 ## Live-zone results
 
@@ -195,7 +196,7 @@ client authentication.
 ## Reproducing
 
 ```sh
-./gradlew build                                  # 310 tests, lint, Javadoc, formatting
+./gradlew build                                  # 813 tests, lint, Javadoc, formatting
 examples/mcp-server-servlet/bin/selftest         # no zone needed
 examples/mcp-server-spring-ai/bin/selftest
 examples/a2a-delegation/bin/selftest

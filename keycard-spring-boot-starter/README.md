@@ -43,11 +43,16 @@ Declare the resources a handler calls, and take the results as a parameter:
 ```java
 @GetMapping("/events")
 @KeycardGrant(resources = "https://calendar.example", scopes = "calendar.read")
-List<Event> events(AccessContext access) {
-    String token = access.access("https://calendar.example").accessToken();
+List<Event> events(AccessContext access) throws IOException, InterruptedException {
+    HttpResponse<String> response = access.httpClient()
+            .send(HttpRequest.newBuilder(URI.create("https://calendar.example/events")).build(),
+                    HttpResponse.BodyHandlers.ofString());
     ...
 }
 ```
+
+`access.httpClient()` sends each token to the resource it was granted for, in the form its
+`token_type` says (see [`keycard-oauth`](../keycard-oauth/README.md#send-requests-with-exchanged-tokens)).
 
 The resource identifier supplies the exact audience and the `resource` in the RFC 9728
 document. When the received path and query match it, the challenge advertises the configured

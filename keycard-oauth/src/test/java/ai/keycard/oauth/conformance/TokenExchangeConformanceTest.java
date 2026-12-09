@@ -704,6 +704,74 @@ class TokenExchangeConformanceTest {
         }
     }
 
+    @Test
+    @DisplayName("row 28: a Keycard-API-Key response keeps token_type and method as received")
+    void row28() {
+        TokenResponse token = exchange("{\"access_token\":\"k\",\"token_type\":\"Keycard-API-Key\","
+                + "\"method\":{\"in\":\"header\",\"name\":\"X-API-Key\"}}");
+
+        assertThat(token.tokenType()).isEqualTo("Keycard-API-Key");
+        assertThat(token.method()).isEqualTo(Map.of("in", "header", "name", "X-API-Key"));
+    }
+
+    @Test
+    @DisplayName("row 29: a Keycard-Password response keeps token_type, username and method as received")
+    void row29() {
+        TokenResponse token = exchange("{\"access_token\":\"pw\",\"token_type\":\"Keycard-Password\","
+                + "\"username\":\"client-id\",\"method\":{\"username\":{\"in\":\"header\",\"name\":\"X-User\"},"
+                + "\"password\":{\"in\":\"query\",\"name\":\"secret\"}}}");
+
+        assertThat(token.tokenType()).isEqualTo("Keycard-Password");
+        assertThat(token.username()).isEqualTo("client-id");
+        assertThat(token.method())
+                .isEqualTo(Map.of(
+                        "username", Map.of("in", "header", "name", "X-User"),
+                        "password", Map.of("in", "query", "name", "secret")));
+        assertThat(token.toString()).doesNotContain("client-id");
+    }
+
+    @Test
+    @DisplayName("row 30: a Basic response keeps token_type and user_id")
+    void row30() {
+        TokenResponse token = exchange("{\"access_token\":\"pw\",\"token_type\":\"Basic\",\"user_id\":\"svc-user\"}");
+
+        assertThat(token.tokenType()).isEqualTo("Basic");
+        assertThat(token.userId()).isEqualTo("svc-user");
+        assertThat(token.toString()).doesNotContain("svc-user");
+    }
+
+    @Test
+    @DisplayName("row 31: an unknown token_type is kept and does not fail the exchange")
+    void row31() {
+        TokenResponse token = exchange("{\"access_token\":\"t\",\"token_type\":\"MAC\"}");
+
+        assertThat(token.tokenType()).isEqualTo("MAC");
+    }
+
+    @Test
+    @DisplayName("row 31a: a token_type that is not a string fails the exchange")
+    void row31a() {
+        assertThatThrownBy(() -> exchange("{\"access_token\":\"t\",\"token_type\":7}"))
+                .isInstanceOfSatisfying(
+                        OAuthProtocolException.class,
+                        e -> assertThat(e.code()).isEqualTo(OAuthProtocolException.INVALID_RESPONSE));
+    }
+
+    @Test
+    @DisplayName("a null token_type means absent, so the token type is Bearer")
+    void nullTokenTypeIsAbsent() {
+        TokenResponse token = exchange("{\"access_token\":\"t\",\"token_type\":null}");
+
+        assertThat(token.tokenType()).isEqualTo("Bearer");
+    }
+
+    private TokenResponse exchange(String body) {
+        try (StubZone zone = StubZone.start().serveDiscovery()) {
+            zone.respond("POST", StubZone.TOKEN_PATH, 200, body);
+            return client(zone).exchangeToken("subject", RESOURCE);
+        }
+    }
+
     private KeycardException caught(StubZone zone) {
         try {
             client(zone).exchangeToken("subject", RESOURCE);

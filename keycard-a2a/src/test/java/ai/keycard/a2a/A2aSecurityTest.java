@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ai.keycard.oauth.ClientSecret;
+import ai.keycard.oauth.CredentialPlacementException;
 import ai.keycard.oauth.testing.StubZone;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -134,6 +136,66 @@ class A2aSecurityTest {
                     .invoke(agent.issuer(), "user-token", A2aProtocol.textMessage("hi"));
             assertThat(result.text()).hasValue("hi from 0.3");
             assertThat(result.task()).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "an exchanged token that is not Bearer is refused with unsupported_token_type before the agent is called")
+    void nonBearerTokenRefused() {
+        for (String type : List.of("Keycard-API-Key", "Basic", "MAC", " Bearer ")) {
+            try (StubZone zone = StubZone.start().serveDiscovery();
+                    StubZone agent = StubZone.start()) {
+                zone.respond(
+                        "POST",
+                        StubZone.TOKEN_PATH,
+                        200,
+                        "{\"access_token\":\"secret-key\",\"token_type\":\"" + type + "\",\"user_id\":\"u\","
+                                + "\"method\":{\"in\":\"header\",\"name\":\"X-API-Key\"}}");
+                agent.respond(
+                        "GET",
+                        A2aProtocol.AGENT_CARD_PATH,
+                        200,
+                        card(agent.url("/rpc").toString()));
+                agent.respond("POST", "/rpc", 200, REPLY);
+
+                assertThatThrownBy(() -> client(zone)
+                                .build()
+                                .invoke(agent.issuer(), "user-token", A2aProtocol.textMessage("hi")))
+                        .as(type)
+                        .isInstanceOfSatisfying(A2aInvocationException.class, e -> {
+                            assertThat(e.retryable()).isFalse();
+                            assertThat(e.getMessage()).doesNotContain("secret-key");
+                            assertThat(e.getCause())
+                                    .isInstanceOfSatisfying(
+                                            CredentialPlacementException.class,
+                                            cause -> assertThat(cause.reason())
+                                                    .isEqualTo(
+                                                            CredentialPlacementException.Reason
+                                                                    .UNSUPPORTED_TOKEN_TYPE));
+                        });
+                assertThat(agent.requests("/rpc")).as(type).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("an exchanged token_type of bearer in any ASCII case is sent as Authorization: Bearer")
+    void bearerInAnyCase() {
+        try (StubZone zone = StubZone.start().serveDiscovery();
+                StubZone agent = StubZone.start()) {
+            zone.respond(
+                    "POST", StubZone.TOKEN_PATH, 200, "{\"access_token\":\"token-for-b\",\"token_type\":\"bEaReR\"}");
+            agent.respond(
+                    "GET",
+                    A2aProtocol.AGENT_CARD_PATH,
+                    200,
+                    card(agent.url("/rpc").toString()));
+            agent.respond("POST", "/rpc", 200, REPLY);
+
+            client(zone).build().invoke(agent.issuer(), "user-token", A2aProtocol.textMessage("hi"));
+
+            assertThat(agent.requests("/rpc").get(0).header("Authorization")).isEqualTo("Bearer token-for-b");
         }
     }
 
