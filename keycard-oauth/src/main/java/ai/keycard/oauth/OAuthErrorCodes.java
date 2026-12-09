@@ -24,9 +24,12 @@ public final class OAuthErrorCodes {
     /** Client authentication failed. */
     public static final String INVALID_CLIENT = "invalid_client";
 
+    /** The grant or token is invalid, expired, revoked, or was issued to another client. */
+    public static final String INVALID_GRANT = "invalid_grant";
+
     /** The denials no retry can change. Every other OAuth error code is retryable. */
     public static final Set<String> PERMANENT =
-            Set.of(ACCESS_DENIED, EXPIRED_TOKEN, INSUFFICIENT_AUTHORIZATION, INVALID_CLIENT);
+            Set.of(ACCESS_DENIED, EXPIRED_TOKEN, INSUFFICIENT_AUTHORIZATION, INVALID_CLIENT, INVALID_GRANT);
 
     private OAuthErrorCodes() {}
 

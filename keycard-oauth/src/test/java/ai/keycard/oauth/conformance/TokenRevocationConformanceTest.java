@@ -169,7 +169,7 @@ class TokenRevocationConformanceTest {
     @ParameterizedTest
     @CsvSource({
         "401,invalid_client,false",
-        "400,invalid_grant,true",
+        "400,invalid_grant,false",
         "400,unsupported_token_type,true",
         "429,invalid_client,true",
         "503,invalid_client,true"
@@ -279,13 +279,13 @@ class TokenRevocationConformanceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"invalid_grant", "unsupported_token_type"})
-    @DisplayName("row 12: invalid_grant and unsupported_token_type are retryable per base")
-    void row12(String code) {
+    @CsvSource({"invalid_grant,false", "unsupported_token_type,true"})
+    @DisplayName("row 12: invalid_grant and unsupported_token_type follow base retryability")
+    void row12(String code, boolean retryable) {
         try (StubZone zone = zone()) {
             zone.respond("POST", REVOKE_PATH, 400, errorBody(code, "denied"));
 
-            assertOAuthError(publicClient(zone), "token", 400, code, "denied", true);
+            assertOAuthError(publicClient(zone), "token", 400, code, "denied", retryable);
         }
     }
 

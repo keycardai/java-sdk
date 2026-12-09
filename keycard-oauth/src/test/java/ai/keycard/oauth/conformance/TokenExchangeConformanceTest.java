@@ -652,6 +652,24 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
+    @DisplayName("base row 7: invalid_grant preserves status and is not retried")
+    void baseRow7() {
+        try (StubZone zone = StubZone.start().serveDiscovery()) {
+            for (int status : List.of(400, 429, 503)) {
+                zone.respond("POST", StubZone.TOKEN_PATH, status, "{\"error\":\"invalid_grant\"}");
+                int requests = zone.requests(StubZone.TOKEN_PATH).size();
+
+                assertThat(caught(zone)).isInstanceOfSatisfying(OAuthErrorException.class, error -> {
+                    assertThat(error.error()).isEqualTo("invalid_grant");
+                    assertThat(error.status()).isEqualTo(status);
+                    assertThat(error.retryable()).isEqualTo(status != 400);
+                });
+                assertThat(zone.requests(StubZone.TOKEN_PATH)).hasSize(requests + 1);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("rows 14 to 18: exchange-path errors carry retryable from their code or status")
     void rows14To18() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
@@ -659,8 +677,7 @@ class TokenExchangeConformanceTest {
                 zone.respond("POST", StubZone.TOKEN_PATH, 400, "{\"error\":\"" + code + "\"}");
                 assertThat(caught(zone).retryable()).as(code).isFalse();
             }
-            for (String code :
-                    List.of("invalid_response", "server_error", "temporarily_unavailable", "invalid_grant")) {
+            for (String code : List.of("invalid_response", "server_error", "temporarily_unavailable")) {
                 zone.respond("POST", StubZone.TOKEN_PATH, 400, "{\"error\":\"" + code + "\"}");
                 assertThat(caught(zone).retryable()).as(code).isTrue();
             }

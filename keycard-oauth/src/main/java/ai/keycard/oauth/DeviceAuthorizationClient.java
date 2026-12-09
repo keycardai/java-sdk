@@ -10,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -184,13 +183,7 @@ public final class DeviceAuthorizationClient {
         form.put("grant_type", List.of(GRANT_TYPE));
         form.put("device_code", List.of(authorization.deviceCode()));
         return TokenEndpoint.post(
-                transport,
-                endpoint,
-                form,
-                clientAuthentication(endpoint),
-                fetchTimeout,
-                "device code poll",
-                Set.of("invalid_grant"));
+                transport, endpoint, form, clientAuthentication(endpoint), fetchTimeout, "device code poll");
     }
 
     /**
@@ -300,10 +293,9 @@ public final class DeviceAuthorizationClient {
                 "the device code expires at " + authorization.expiresAt() + ", before the next poll",
                 0,
                 "",
-                "expired_token",
+                OAuthErrorCodes.EXPIRED_TOKEN,
                 "the device code expired before the person confirmed",
-                null,
-                false);
+                null);
     }
 
     private AuthorizationServerMetadata metadata() {

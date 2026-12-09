@@ -207,6 +207,8 @@ class AuthorizationCodePkceConformanceTest {
                     .isInstanceOfSatisfying(OAuthErrorException.class, e -> {
                         assertThat(e.error()).isEqualTo("invalid_grant");
                         assertThat(e.errorDescription()).isEqualTo("code used");
+                        assertThat(e.status()).isEqualTo(400);
+                        assertThat(e.retryable()).isFalse();
                     });
         }
     }
