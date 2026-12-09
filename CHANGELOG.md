@@ -1,3 +1,9 @@
+## v0.13.0 (2026-12-09)
+
+### BREAKING CHANGE
+
+- feat(oauth)!: send Keycard-API-Key and Keycard-Password credentials (ECO-553) (#58)
+
 ## v0.12.0 (2026-12-08)
 - feat(oauth): verify ML-DSA tokens with algorithm-aware JWKS (#59)
 
