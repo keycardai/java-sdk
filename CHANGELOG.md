@@ -1,3 +1,6 @@
+## v0.14.0 (2026-12-10)
+- feat(oauth): FlyTokenSource for Fly Machines (SDK-204) (#57)
+
 ## v0.13.0 (2026-12-09)
 
 ### BREAKING CHANGE
