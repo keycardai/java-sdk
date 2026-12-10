@@ -373,6 +373,31 @@ class KeycardStarterConformanceTest {
     }
 
     @Test
+    @DisplayName("row 26 (Spring): the configured signing algorithm list restricts bearer verification")
+    void algorithms() {
+        withApp(
+                DefaultChain.class,
+                (zone, mvc) -> {
+                    assertThat(perform(mvc, "/me", token(zone, "read", AUDIENCE))
+                                    .getResponse()
+                                    .getStatus())
+                            .isEqualTo(200);
+                },
+                "keycard.audiences=" + AUDIENCE,
+                "keycard.algorithms=ES256,RS256");
+        withApp(
+                DefaultChain.class,
+                (zone, mvc) -> {
+                    var response =
+                            perform(mvc, "/me", token(zone, "read", AUDIENCE)).getResponse();
+                    assertThat(response.getStatus()).isEqualTo(401);
+                    assertThat(response.getHeader("WWW-Authenticate")).contains("error=\"invalid_token\"");
+                },
+                "keycard.audiences=" + AUDIENCE,
+                "keycard.algorithms=ES256");
+    }
+
+    @Test
     @DisplayName("row 7 (bearer middleware): an empty legacy audience property behaves like omission")
     void emptyLegacyAudience() {
         withApp(

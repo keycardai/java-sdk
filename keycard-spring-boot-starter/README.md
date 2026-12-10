@@ -15,6 +15,9 @@ keycard.client-secret=...
 keycard.introspect=false
 ```
 
+Set `keycard.algorithms=RS256,ML-DSA-65` to accept both signature algorithms.
+If omitted, the verifier accepts only `RS256`.
+
 With `keycard.zone-url` set and no `SecurityFilterChain` of your own, every request needs a
 verified bearer token. To write your own rules, apply the starter's configurer:
 

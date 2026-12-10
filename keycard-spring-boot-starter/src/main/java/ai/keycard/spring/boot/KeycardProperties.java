@@ -32,6 +32,7 @@ import org.springframework.boot.context.properties.bind.ConstructorBinding;
  * @param allowAnyAudience skips audience checking without enabling protected-resource discovery
  * @param metadataForwarded the public host-root metadata URL is forwarded into the servlet context
  * @param introspect checks current bearer token status with the Resource owner's application credential
+ * @param algorithms allowed inbound JWT signing algorithms, defaulting to {@code RS256}
  */
 @ConfigurationProperties("keycard")
 public record KeycardProperties(
@@ -46,7 +47,8 @@ public record KeycardProperties(
         boolean multiResource,
         boolean allowAnyAudience,
         boolean metadataForwarded,
-        boolean introspect) {
+        boolean introspect,
+        @Nullable List<String> algorithms) {
 
     /**
      * Creates the Spring resource server configuration.
@@ -63,9 +65,55 @@ public record KeycardProperties(
      * @param allowAnyAudience whether to skip audience checking
      * @param metadataForwarded whether metadata requests are forwarded into the context
      * @param introspect whether to check verified bearer tokens with the introspection endpoint
+     * @param algorithms the optional signing algorithm allowlist
      */
     @ConstructorBinding
     public KeycardProperties {}
+
+    /**
+     * Creates the Spring resource server configuration with the default signing algorithms.
+     *
+     * @param zoneUrl the configured zone or base issuer
+     * @param audiences the optional audience list
+     * @param clientId the optional client ID
+     * @param clientSecret the optional client secret
+     * @param resourceName the optional resource name
+     * @param scopesSupported the optional resource scopes
+     * @param resourceIdentifier the optional exact resource identifier
+     * @param resourceIdentifiersByZone the optional zone resource identifiers
+     * @param multiResource whether to enable list-based verification
+     * @param allowAnyAudience whether to skip audience checking
+     * @param metadataForwarded whether metadata requests are forwarded into the context
+     * @param introspect whether to check verified bearer tokens with the introspection endpoint
+     */
+    public KeycardProperties(
+            @Nullable URI zoneUrl,
+            @Nullable List<String> audiences,
+            @Nullable String clientId,
+            @Nullable String clientSecret,
+            @Nullable String resourceName,
+            @Nullable List<String> scopesSupported,
+            @Nullable String resourceIdentifier,
+            @Nullable Map<String, String> resourceIdentifiersByZone,
+            boolean multiResource,
+            boolean allowAnyAudience,
+            boolean metadataForwarded,
+            boolean introspect) {
+        this(
+                zoneUrl,
+                audiences,
+                clientId,
+                clientSecret,
+                resourceName,
+                scopesSupported,
+                resourceIdentifier,
+                resourceIdentifiersByZone,
+                multiResource,
+                allowAnyAudience,
+                metadataForwarded,
+                introspect,
+                null);
+    }
 
     /**
      * Creates the Spring resource server configuration with introspection disabled.
