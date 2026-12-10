@@ -68,9 +68,9 @@ public final class FlyTokenSource implements IdentityTokenSource {
      *
      * @return the token
      * @throws WorkloadIdentityRuntimeException when the socket can't be reached, the request times
-     *     out, the API answers non-200, the token is empty, or the calling thread is interrupted
-     *     (the interrupt flag stays set); retryable for an unreachable socket, a timeout, HTTP 429
-     *     and 5xx
+     *     out, the calling thread is interrupted (the interrupt flag stays set), the API answers
+     *     non-200, or the token is empty; retryable for an unreachable socket, a timeout, an
+     *     interrupt, HTTP 429 and 5xx
      */
     @Override
     public String identityToken() {
@@ -83,7 +83,7 @@ public final class FlyTokenSource implements IdentityTokenSource {
                     WorkloadIdentityRuntimeException.SOURCE_FLY,
                     new NetworkException(
                             "Fly Machines API request on socket " + socketPath + " was interrupted", e.getCause()),
-                    false);
+                    true);
         } catch (MalformedResponseException e) {
             throw new WorkloadIdentityRuntimeException(
                     "the Fly Machines API returned a malformed response: " + e.getMessage(),

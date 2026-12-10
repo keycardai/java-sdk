@@ -549,7 +549,7 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("Fly: an interrupt ends the wait at once, is not retryable, and leaves the flag set")
+    @DisplayName("Fly: an interrupt ends the wait at once, is retryable, and leaves the flag set")
     void flyInterrupted() throws InterruptedException {
         try (FlyApiStub fly = FlyApiStub.start(dir.resolve("api.sock"), null)) {
             FlyTokenSource source = FlyTokenSource.builder()
@@ -579,7 +579,7 @@ class WorkloadIdentityConformanceTest {
             assertThat(flagSet.get()).isTrue();
             assertThat(failure.get()).isInstanceOfSatisfying(WorkloadIdentityRuntimeException.class, e -> {
                 assertThat(e.source()).isEqualTo("fly");
-                assertThat(e.retryable()).isFalse();
+                assertThat(e.retryable()).isTrue();
                 assertThat(e.getCause()).isInstanceOf(NetworkException.class);
                 assertThat(e.getCause().getCause()).isInstanceOf(InterruptedException.class);
             });
@@ -587,7 +587,7 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("Fly: an already interrupted caller sends nothing and gets a non-retryable error")
+    @DisplayName("Fly: an already interrupted caller sends nothing and gets a retryable error")
     void flyInterruptedBeforeSend() {
         try (FlyApiStub fly = FlyApiStub.start(dir.resolve("api.sock"), FlyApiStub.http(200, "fly.jwt"))) {
             FlyTokenSource source =
@@ -596,7 +596,7 @@ class WorkloadIdentityConformanceTest {
             try {
                 assertThatThrownBy(source::identityToken)
                         .isInstanceOfSatisfying(WorkloadIdentityRuntimeException.class, e -> {
-                            assertThat(e.retryable()).isFalse();
+                            assertThat(e.retryable()).isTrue();
                             assertThat(e.getCause().getCause()).isInstanceOf(InterruptedException.class);
                         });
                 assertThat(Thread.currentThread().isInterrupted()).isTrue();
