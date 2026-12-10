@@ -1,3 +1,6 @@
+## v0.15.0 (2026-12-10)
+- feat(mcp): configure bearer signature algorithms (#65)
+
 ## v0.14.0 (2026-12-10)
 - feat(oauth): FlyTokenSource for Fly Machines (SDK-204) (#57)
 
