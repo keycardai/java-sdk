@@ -621,6 +621,9 @@ class WorkloadIdentityConformanceTest {
                             assertThat(e.source()).isEqualTo("fly");
                             assertThat(e.retryable()).isFalse();
                             assertThat(e).hasMessageContaining("malformed");
+                            assertThat(e.getCause())
+                                    .isInstanceOf(IOException.class)
+                                    .hasMessage("bad chunk size");
                         });
             }
         }
@@ -647,7 +650,7 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("Fly: a blank audience or a non-positive timeout fails at construction")
+    @DisplayName("Fly: a blank audience or a null or non-positive timeout fails at construction")
     void flyConfiguration() {
         assertThatThrownBy(() -> FlyTokenSource.builder().audience(" "))
                 .isInstanceOfSatisfying(WorkloadIdentityConfigurationException.class, e -> {
@@ -656,6 +659,10 @@ class WorkloadIdentityConformanceTest {
                 });
         assertThatThrownBy(() -> FlyTokenSource.builder().timeout(Duration.ZERO))
                 .isInstanceOf(WorkloadIdentityConfigurationException.class);
+        assertThatThrownBy(() -> FlyTokenSource.builder().timeout(null))
+                .isInstanceOfSatisfying(
+                        WorkloadIdentityConfigurationException.class,
+                        e -> assertThat(e.source()).isEqualTo("fly"));
     }
 
     @Test

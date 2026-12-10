@@ -68,8 +68,8 @@ public final class FlyTokenSource implements IdentityTokenSource {
      *
      * @return the token
      * @throws WorkloadIdentityRuntimeException when the socket can't be reached, the request times
-     *     out, the calling thread is interrupted (the interrupt flag stays set), the API answers
-     *     non-200, or the token is empty; retryable for an unreachable socket, a timeout, an
+     *     out, the calling thread is interrupted (the interrupt flag stays set), the response is
+     *     malformed, the API answers non-200, or the token is empty; retryable for an unreachable socket, a timeout, an
      *     interrupt, HTTP 429 and 5xx
      */
     @Override
@@ -88,7 +88,7 @@ public final class FlyTokenSource implements IdentityTokenSource {
             throw new WorkloadIdentityRuntimeException(
                     "the Fly Machines API returned a malformed response: " + e.getMessage(),
                     WorkloadIdentityRuntimeException.SOURCE_FLY,
-                    null);
+                    e);
         } catch (IOException e) {
             throw new WorkloadIdentityRuntimeException(
                     "calling the Fly Machines API socket " + socketPath + " failed (is this running on a Fly Machine?)",
@@ -352,10 +352,10 @@ public final class FlyTokenSource implements IdentityTokenSource {
          *
          * @param timeout a positive duration
          * @return this builder
-         * @throws WorkloadIdentityConfigurationException when the timeout is zero or negative
+         * @throws WorkloadIdentityConfigurationException when the timeout is null, zero or negative
          */
         public Builder timeout(Duration timeout) {
-            if (timeout.isNegative() || timeout.isZero()) {
+            if (timeout == null || timeout.isNegative() || timeout.isZero()) {
                 throw new WorkloadIdentityConfigurationException(
                         "timeout must be positive, got " + timeout, WorkloadIdentityRuntimeException.SOURCE_FLY, null);
             }
