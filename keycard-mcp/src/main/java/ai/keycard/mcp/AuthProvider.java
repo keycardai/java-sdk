@@ -82,6 +82,9 @@ public final class AuthProvider {
                 .transport(builder.transport)
                 .fetchTimeout(builder.fetchTimeout)
                 .clock(builder.clock);
+        if (builder.algorithms != null) {
+            verifier.algorithms(builder.algorithms);
+        }
         if (!resourceBinding.isLegacy()) {
             verifier.requireExplicitResourceBinding();
         }
@@ -322,6 +325,7 @@ public final class AuthProvider {
         private @Nullable Credential credential;
         private boolean introspect;
         private String[] audiences = new String[0];
+        private String @Nullable [] algorithms;
         private KeycardHttpTransport transport = KeycardHttpTransport.create();
         private Duration fetchTimeout = KeycardHttpTransport.DEFAULT_TIMEOUT;
         private Clock clock = Clock.systemUTC();
@@ -367,6 +371,17 @@ public final class AuthProvider {
                 throw new ConfigurationException("audiences must not be empty");
             }
             this.audiences = audiences.clone();
+            return this;
+        }
+
+        /**
+         * Allowed inbound JWT signing algorithms. Defaults to {@code RS256}.
+         *
+         * @param algorithms the accepted signature algorithms
+         * @return this builder
+         */
+        public Builder algorithms(String... algorithms) {
+            this.algorithms = algorithms.clone();
             return this;
         }
 

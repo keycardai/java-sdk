@@ -68,6 +68,9 @@ public class KeycardAutoConfiguration {
         if (properties.audiences() != null && !properties.audiences().isEmpty()) {
             builder.audiences(properties.audiences().toArray(String[]::new));
         }
+        if (properties.algorithms() != null && !properties.algorithms().isEmpty()) {
+            builder.algorithms(properties.algorithms().toArray(String[]::new));
+        }
         if (properties.resourceIdentifier() != null) {
             builder.resourceIdentifier(properties.resourceIdentifier());
         }

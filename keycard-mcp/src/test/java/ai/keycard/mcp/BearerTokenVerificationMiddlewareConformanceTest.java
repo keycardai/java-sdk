@@ -8,6 +8,7 @@ import ai.keycard.oauth.JwtSigner;
 import ai.keycard.oauth.SigningKey;
 import ai.keycard.oauth.TokenVerifier;
 import ai.keycard.oauth.testing.BasicAuth;
+import ai.keycard.oauth.testing.MlDsaVectors;
 import ai.keycard.oauth.testing.StubZone;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import jakarta.servlet.http.HttpServlet;
@@ -29,6 +30,38 @@ import org.junit.jupiter.api.Test;
 
 /** bearer-token-verification-middleware.md, Unit Tests table. */
 class BearerTokenVerificationMiddlewareConformanceTest {
+
+    @Test
+    @DisplayName("row 26: a provider accepts ML-DSA-65 only with an explicit allowlist")
+    void row26() {
+        String algorithm = MlDsaVectors.ML_DSA_65;
+        String bearer = "Bearer " + MlDsaVectors.token(algorithm);
+        for (boolean optIn : List.of(false, true)) {
+            var provider = AuthProvider.builder(MlDsaVectors.ISSUER)
+                    .resourceIdentifier(MlDsaVectors.AUDIENCE)
+                    .clock(MlDsaVectors.CLOCK)
+                    .transport(MlDsaVectors.transport(algorithm));
+            if (optIn) {
+                provider.algorithms(algorithm);
+            }
+            try (TestServer server = new TestServer()
+                    .filter(
+                            "/mcp",
+                            RequireBearerAuthFilter.builder(provider.build()).build())
+                    .servlet("/mcp", new TestServer.Echo())
+                    .start()) {
+                var response = server.get("/mcp", "Authorization", bearer);
+                if (optIn) {
+                    assertThat(response.statusCode()).isEqualTo(200);
+                    assertThat(response.body()).startsWith("subject|");
+                } else {
+                    assertThat(response.statusCode()).isEqualTo(401);
+                    assertThat(response.headers().firstValue("WWW-Authenticate").orElseThrow())
+                            .contains("error=\"invalid_token\"");
+                }
+            }
+        }
+    }
 
     @Test
     @DisplayName("row 1: no Authorization header is 401 with a resource_metadata challenge")
