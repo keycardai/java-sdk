@@ -1,8 +1,8 @@
 package ai.keycard.oauth.conformance;
 
-import static ai.keycard.oauth.conformance.MlDsaVectors.ML_DSA_44;
-import static ai.keycard.oauth.conformance.MlDsaVectors.ML_DSA_65;
-import static ai.keycard.oauth.conformance.MlDsaVectors.ML_DSA_87;
+import static ai.keycard.oauth.testing.MlDsaVectors.ML_DSA_44;
+import static ai.keycard.oauth.testing.MlDsaVectors.ML_DSA_65;
+import static ai.keycard.oauth.testing.MlDsaVectors.ML_DSA_87;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -14,6 +14,7 @@ import ai.keycard.oauth.JwtSigner;
 import ai.keycard.oauth.JwtVerifier;
 import ai.keycard.oauth.SigningKey;
 import ai.keycard.oauth.VerificationKeyring;
+import ai.keycard.oauth.testing.MlDsaVectors;
 import ai.keycard.oauth.testing.StubZone;
 import ai.keycard.oauth.testing.TestClock;
 import com.nimbusds.jose.jwk.Curve;
