@@ -29,22 +29,7 @@ final class TokenEndpoint {
             ClientAuthentication auth,
             Duration timeout,
             String operation) {
-        return post(transport, endpoint, form, auth, timeout, operation, java.util.Set.of());
-    }
-
-    /**
-     * As {@link #post}, with OAuth error codes this operation treats as permanent on top of base's
-     * table.
-     */
-    static TokenResponse post(
-            KeycardHttpTransport transport,
-            URI endpoint,
-            Map<String, List<String>> form,
-            ClientAuthentication auth,
-            Duration timeout,
-            String operation,
-            java.util.Set<String> locallyPermanent) {
-        return post(transport, endpoint, form, auth, timeout, operation, locallyPermanent, false);
+        return post(transport, endpoint, form, auth, timeout, operation, false);
     }
 
     static TokenResponse postRefresh(
@@ -53,7 +38,7 @@ final class TokenEndpoint {
             Map<String, List<String>> form,
             ClientAuthentication auth,
             Duration timeout) {
-        return post(transport, endpoint, form, auth, timeout, "refresh", java.util.Set.of("invalid_grant"), true);
+        return post(transport, endpoint, form, auth, timeout, "refresh", true);
     }
 
     private static TokenResponse post(
@@ -63,11 +48,10 @@ final class TokenEndpoint {
             ClientAuthentication auth,
             Duration timeout,
             String operation,
-            java.util.Set<String> locallyPermanent,
             boolean preserveMissingScope) {
         TransportResponse response = send(transport, endpoint, form, auth, timeout);
         if (!response.isSuccess()) {
-            throw error(response, operation + " request", locallyPermanent);
+            throw error(response, operation + " request");
         }
         return parseToken(response.body(), operation, preserveMissingScope);
     }
