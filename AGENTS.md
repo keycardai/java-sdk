@@ -55,6 +55,10 @@ From `.cz.toml` and `docs/releasing.md`:
 - Flow: merge to `main` runs `main.yml`, which calls `bump-package.yml` (`scripts/bump_package.py`). The release app opens and merges a bump PR and tags `v<version>`; `release.yml` publishes every module to Central.
 - Never hand-edit the version in `gradle.properties`, `.cz.toml` or the README install snippets, or `CHANGELOG.md`. `cz bump` owns them and `check-drift` fails CI on a mismatch.
 
+## Pull requests
+
+- Fill in the Docs impact line from `.github/pull_request_template.md`: `none` only when nothing an SDK user can see changed, otherwise a keycardai/docs PR or a Linear issue for the docs work. PRs opened through the API or `gh pr create --body` don't get the template, so copy the section into the body.
+
 ## Spec first
 
 - Behavior shared across the Keycard SDKs is defined in `keycardai/keycard-sdk-spec`. A contract change starts as a spec PR there, then is implemented here against that spec's Unit Tests rows.
