@@ -43,6 +43,7 @@ rows, such as construction errors and Java-specific edges, named without a row n
 | `jwt-jwks/jwks-caching` | `JwksCachingConformanceTest` | 27 |
 | `delegated-access/access-context` | `AccessContextConformanceTest`, `AccessContextHttpClientConformanceTest` | 85 |
 | `delegated-access/impersonation` | `ImpersonationConformanceTest` | 5 |
+| `delegated-access/local-agent-token-source` | `LocalAgentTokenSourceConformanceTest` | 62 |
 | `multi-zone-and-ops/multi-zone-support` | `MultiZoneSupportConformanceTest` | 7 |
 
 ### keycard-spiffe

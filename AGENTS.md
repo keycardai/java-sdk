@@ -82,6 +82,6 @@ See `docs/idiom-profile.md` for the full table. Short form:
 - JSpecify `@NullMarked` packages.
 - HTTP through `java.net.http.HttpClient` behind `KeycardHttpTransport`; every request bounded by `fetchTimeout` (default 10 seconds); no hidden retries.
   - Exception: `AccessContext.httpClient()` sends the caller's own requests. The caller bounds them with `HttpRequest.Builder.timeout`. Its default base client sets only a 10-second connect timeout. A request timeout applies to each redirect hop separately and stops counting once headers arrive.
-- No implicit environment reads. Exceptions: `FileTokenSource` path discovery and `CredentialDiscovery.discover(env)` where the caller passes the env map.
+- No implicit environment reads. Exceptions: `FileTokenSource` path discovery, `AgentTokenSource` socket resolution (both through a builder `environment(Map)` defaulting to `System.getenv()`), and `CredentialDiscovery.discover(env)` where the caller passes the env map.
 - `keycard-spiffe` needs a native gRPC transport chosen by the application at runtime.
 - `CODEOWNERS`: `@keycardai/engineering` owns everything.
