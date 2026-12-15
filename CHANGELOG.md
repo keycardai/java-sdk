@@ -1,3 +1,6 @@
+## v0.15.1 (2026-12-15)
+- fix(oauth,mcp): require HTTPS issuers for revocation and introspect before scope checks (#69)
+
 ## v0.15.0 (2026-12-10)
 - feat(mcp): configure bearer signature algorithms (#65)
 
