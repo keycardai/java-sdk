@@ -153,6 +153,20 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
+    @DisplayName("row 5a: HTTP 204 fails")
+    void row5a() {
+        try (StubZone zone = zone()) {
+            zone.respond("POST", REVOKE_PATH, new StubResponse(204, Map.of(), ""));
+
+            assertThatThrownBy(() -> publicClient(zone).revokeToken("token"))
+                    .isInstanceOfSatisfying(
+                            HttpStatusException.class,
+                            e -> assertThat(e.status()).isEqualTo(204));
+            assertThat(zone.requests(REVOKE_PATH)).hasSize(1);
+        }
+    }
+
+    @Test
     @DisplayName("row 6: missing revocation endpoint fails without a fallback request")
     void row6() {
         try (StubZone zone = StubZone.start()) {
@@ -397,7 +411,7 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("revocation rejects cleartext endpoints in discovered and supplied metadata")
+    @DisplayName("row 6b: revocation rejects cleartext endpoints in discovered and supplied metadata")
     void rejectsCleartextRevocationEndpoint() {
         try (StubZone zone = StubZone.start()) {
             URI insecureEndpoint = zone.url(REVOKE_PATH);
@@ -417,9 +431,13 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("revocation discovery requires an HTTPS issuer")
-    void rejectsCleartextDiscoveryIssuer() {
-        assertThatThrownBy(() -> TokenRevocationClient.builder(URI.create("http://zone.example")))
+    @DisplayName("row 6a: revocation requires an HTTPS issuer before making requests")
+    void rejectsCleartextIssuer() {
+        URI issuer = URI.create("http://zone.example");
+        assertThatThrownBy(() -> TokenRevocationClient.builder(issuer))
+                .isInstanceOf(ConfigurationException.class)
+                .hasMessageContaining("issuer must be an HTTPS URL");
+        assertThatThrownBy(() -> TokenRevocationClient.builder(metadata(issuer, REVOCATION_ENDPOINT)))
                 .isInstanceOf(ConfigurationException.class)
                 .hasMessageContaining("issuer must be an HTTPS URL");
     }
@@ -459,8 +477,12 @@ class TokenRevocationConformanceTest {
     }
 
     private static AuthorizationServerMetadata metadata(URI endpoint) {
+        return metadata(ISSUER, endpoint);
+    }
+
+    private static AuthorizationServerMetadata metadata(URI issuer, URI endpoint) {
         return new AuthorizationServerMetadata(
-                ISSUER, null, null, null, null, null, null, null, endpoint, List.of(), List.of(), List.of(), List.of(),
+                issuer, null, null, null, null, null, null, null, endpoint, List.of(), List.of(), List.of(), List.of(),
                 Map.of());
     }
 

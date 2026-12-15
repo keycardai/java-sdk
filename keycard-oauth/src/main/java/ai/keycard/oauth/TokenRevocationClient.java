@@ -58,8 +58,10 @@ public final class TokenRevocationClient {
      *
      * @param metadata the zone's authorization server metadata
      * @return a builder that skips discovery
+     * @throws ConfigurationException if the metadata issuer is not an HTTPS issuer URL
      */
     public static Builder builder(AuthorizationServerMetadata metadata) {
+        requireHttps(metadata.issuer(), "issuer");
         return new Builder(metadata.issuer(), metadata);
     }
 

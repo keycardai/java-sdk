@@ -180,9 +180,6 @@ public final class RequireBearerAuthFilter implements Filter {
             return;
         }
 
-        if (!hasRequiredScopes(request, response, token)) {
-            return;
-        }
         if (introspection != null) {
             switch (introspection.check(token.issuer(), token.token())) {
                 case INACTIVE -> {
@@ -195,6 +192,9 @@ public final class RequireBearerAuthFilter implements Filter {
                 }
                 case ACTIVE -> {}
             }
+        }
+        if (!hasRequiredScopes(request, response, token)) {
+            return;
         }
         request.setAttribute(KeycardRequest.ACCESS_TOKEN_ATTRIBUTE, token);
         chain.doFilter(request, response);
@@ -245,7 +245,7 @@ public final class RequireBearerAuthFilter implements Filter {
         }
 
         /**
-         * Enables the uncached status check after local verification and required scope checks.
+         * Enables the uncached status check after local verification and before required scope checks.
          *
          * @param enabled whether to introspect; by default inherits the provider setting, or false
          *     for a standalone verifier
