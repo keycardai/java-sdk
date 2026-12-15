@@ -241,7 +241,7 @@ class BearerTokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 25: a token that lacks a required scope is rejected without introspection")
+    @DisplayName("row 25: an active token that lacks a required scope receives insufficient_scope")
     void row25() {
         try (StubZone zone = zone();
                 TestServer server = server(filter(zone).requiredScopes("admin"))) {
@@ -249,7 +249,29 @@ class BearerTokenIntrospectionConformanceTest {
             assertThat(response.statusCode()).isEqualTo(403);
             assertThat(response.headers().firstValue("WWW-Authenticate"))
                     .hasValueSatisfying(value -> assertThat(value).contains("error=\"insufficient_scope\""));
-            assertThat(zone.requests(PATH)).isEmpty();
+            assertThat(zone.requests(PATH)).hasSize(1);
+        }
+    }
+
+    @Test
+    @DisplayName("row 25a: an inactive token that lacks a required scope receives invalid_token")
+    void row25a() {
+        try (StubZone zone = zone();
+                TestServer server = server(filter(zone).requiredScopes("admin"))) {
+            zone.respond("POST", PATH, 200, "{\"active\":false}");
+            assertInactive(request(server, token(zone, AUDIENCE)));
+            assertThat(zone.requests(PATH)).hasSize(1);
+        }
+    }
+
+    @Test
+    @DisplayName("row 25b: introspection failure for a token that lacks a required scope yields an unchallenged 503")
+    void row25b() {
+        try (StubZone zone = zone();
+                TestServer server = server(filter(zone).requiredScopes("admin"))) {
+            zone.respond("POST", PATH, 500, "{}");
+            assertUnavailable(request(server, token(zone, AUDIENCE)));
+            assertThat(zone.requests(PATH)).hasSize(1);
         }
     }
 
