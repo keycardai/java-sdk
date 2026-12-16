@@ -1,5 +1,7 @@
 package ai.keycard.mcp;
 
+import ai.keycard.oauth.AuthorizationServerDiscovery;
+import ai.keycard.oauth.ConfigurationException;
 import ai.keycard.oauth.KeycardException;
 import ai.keycard.oauth.KeycardHttpTransport;
 import ai.keycard.oauth.TransportRequest;
@@ -44,23 +46,14 @@ public final class AuthorizationServerMetadataServlet extends HttpServlet {
 
     private AuthorizationServerMetadataServlet(
             URI issuer, @Nullable ResourceBinding binding, KeycardHttpTransport transport, Duration timeout) {
+        AuthorizationServerDiscovery.metadataUrl(issuer);
+        if (binding != null) {
+            binding.zonalAudiences().keySet().forEach(AuthorizationServerDiscovery::metadataUrl);
+        }
         this.issuer = issuer;
         this.binding = binding;
         this.transport = transport;
         this.timeout = timeout;
-    }
-
-    private static URI upstream(URI issuer) {
-        String base = issuer.toString();
-        String path = issuer.getRawPath() == null ? "" : issuer.getRawPath();
-        if (path.endsWith("/")) {
-            path = path.substring(0, path.length() - 1);
-        }
-        String origin = base.substring(
-                0,
-                base.length()
-                        - (issuer.getRawPath() == null ? 0 : issuer.getRawPath().length()));
-        return URI.create(origin + PATH + path);
     }
 
     /**
@@ -68,6 +61,7 @@ public final class AuthorizationServerMetadataServlet extends HttpServlet {
      *
      * @param issuer the Keycard zone
      * @return the servlet
+     * @throws ConfigurationException when the issuer is not HTTPS or loopback HTTP
      */
     public static AuthorizationServerMetadataServlet of(URI issuer) {
         return of(issuer, KeycardHttpTransport.create(), KeycardHttpTransport.DEFAULT_TIMEOUT);
@@ -80,6 +74,7 @@ public final class AuthorizationServerMetadataServlet extends HttpServlet {
      * @param transport sends the upstream request
      * @param timeout the bound on the upstream fetch
      * @return the servlet
+     * @throws ConfigurationException when the issuer is not HTTPS or loopback HTTP
      */
     public static AuthorizationServerMetadataServlet of(URI issuer, KeycardHttpTransport transport, Duration timeout) {
         return new AuthorizationServerMetadataServlet(
@@ -118,8 +113,9 @@ public final class AuthorizationServerMetadataServlet extends HttpServlet {
         Cors.allow(response);
         TransportResponse upstreamResponse;
         try {
-            upstreamResponse = transport.send(
-                    TransportRequest.get(upstream(selected), timeout).withHeader("Accept", "application/json"));
+            upstreamResponse =
+                    transport.send(TransportRequest.get(AuthorizationServerDiscovery.metadataUrl(selected), timeout)
+                            .withHeader("Accept", "application/json"));
         } catch (KeycardException e) {
             BearerChallenge.json(response, 502, "{\"error\":\"bad_gateway\"}");
             return;

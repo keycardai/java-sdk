@@ -1,7 +1,9 @@
 package ai.keycard.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ai.keycard.oauth.ConfigurationException;
 import ai.keycard.oauth.testing.StubZone;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.util.JSONObjectUtils;
@@ -94,6 +96,14 @@ class OAuthMetadataEndpointsConformanceTest {
                         .hasValue("*");
             }
         }
+    }
+
+    @Test
+    @DisplayName("base row 12: the AS-metadata proxy rejects non-loopback HTTP before sending a request")
+    void rejectsNonLoopbackIssuer() {
+        assertThatThrownBy(() -> AuthorizationServerMetadataServlet.of(URI.create("http://zone.example")))
+                .isInstanceOf(ConfigurationException.class)
+                .hasMessageContaining("issuer");
     }
 
     @Test
