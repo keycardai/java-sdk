@@ -120,9 +120,11 @@ public final class DeviceAuthorizationClient {
      *
      * @param metadata the zone's authorization server metadata
      * @return a new builder
+     * @throws ConfigurationException when the metadata issuer is not HTTPS or loopback HTTP
      */
     public static Builder builder(AuthorizationServerMetadata metadata) {
         Objects.requireNonNull(metadata, "metadata");
+        RequestUris.requireAuthorizationServerUrl(metadata.issuer(), "issuer");
         return new Builder(metadata.issuer(), metadata);
     }
 
@@ -132,7 +134,8 @@ public final class DeviceAuthorizationClient {
      * @param scopes requested scopes, sent space-joined; empty sends none
      * @param resources RFC 8707 resources, one {@code resource} parameter each
      * @return the authorization to show the person and poll with
-     * @throws ConfigurationException when the zone advertises no device authorization endpoint
+     * @throws ConfigurationException when the device authorization endpoint is missing, or the
+     *     endpoint or a verification URL is not HTTPS or loopback HTTP
      * @throws OAuthErrorException such as {@code invalid_target}, {@code invalid_scope}, {@code
      *     unauthorized_client} or {@code invalid_client}
      * @throws OAuthProtocolException with code {@code invalid_response} for a malformed response
@@ -144,6 +147,7 @@ public final class DeviceAuthorizationClient {
         if (endpoint == null) {
             throw new ConfigurationException("the zone " + issuer + " advertises no device_authorization_endpoint");
         }
+        RequestUris.requireAuthorizationServerUrl(endpoint, "device_authorization_endpoint");
         Map<String, List<String>> form = new LinkedHashMap<>();
         if (!scopes.isEmpty()) {
             form.put("scope", List.of(String.join(" ", scopes)));
@@ -169,6 +173,8 @@ public final class DeviceAuthorizationClient {
      *
      * @param authorization the device authorization; only its device code is read
      * @return the token
+     * @throws ConfigurationException when the token endpoint is missing or is not HTTPS or
+     *     loopback HTTP
      * @throws OAuthErrorException for every OAuth error, including the pending states; {@code
      *     expired_token}, {@code access_denied} and {@code invalid_grant} are retryable only on HTTP
      *     429 or 5xx
@@ -180,6 +186,7 @@ public final class DeviceAuthorizationClient {
         if (endpoint == null) {
             throw new ConfigurationException("the zone " + issuer + " advertises no token_endpoint");
         }
+        RequestUris.requireAuthorizationServerUrl(endpoint, "token_endpoint");
         Map<String, List<String>> form = new LinkedHashMap<>();
         form.put("grant_type", List.of(GRANT_TYPE));
         form.put("device_code", List.of(authorization.deviceCode()));
@@ -356,7 +363,7 @@ public final class DeviceAuthorizationClient {
         try {
             URI uri = URI.create(value);
             if (uri.isAbsolute()) {
-                return uri;
+                return RequestUris.requireAuthorizationServerUrl(uri, field);
             }
         } catch (IllegalArgumentException e) {
             // falls through to the typed error

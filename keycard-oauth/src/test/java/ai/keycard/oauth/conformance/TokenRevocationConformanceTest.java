@@ -411,10 +411,10 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6b: revocation rejects cleartext endpoints in discovered and supplied metadata")
+    @DisplayName("row 6b: revocation rejects non-loopback HTTP endpoints in discovered and supplied metadata")
     void rejectsCleartextRevocationEndpoint() {
         try (StubZone zone = StubZone.start()) {
-            URI insecureEndpoint = zone.url(REVOKE_PATH);
+            URI insecureEndpoint = URI.create("http://zone.example" + REVOKE_PATH);
             AuthorizationServerDiscoveryConformanceTest.serve(
                     zone, Map.of("issuer", ISSUER.toString(), "revocation_endpoint", insecureEndpoint.toString()));
             for (TokenRevocationClient.Builder builder : List.of(
@@ -431,7 +431,7 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6a: revocation requires an HTTPS issuer before making requests")
+    @DisplayName("row 6a: revocation rejects a non-loopback HTTP issuer before making requests")
     void rejectsCleartextIssuer() {
         URI issuer = URI.create("http://zone.example");
         assertThatThrownBy(() -> TokenRevocationClient.builder(issuer))
@@ -440,6 +440,38 @@ class TokenRevocationConformanceTest {
         assertThatThrownBy(() -> TokenRevocationClient.builder(metadata(issuer, REVOCATION_ENDPOINT)))
                 .isInstanceOf(ConfigurationException.class)
                 .hasMessageContaining("issuer must be an HTTPS URL");
+    }
+
+    @Test
+    @DisplayName("row 6c: revocation sends requests to HTTP loopback issuers and endpoints")
+    void revokesOnLoopback() {
+        try (StubZone zone = StubZone.start()) {
+            zone.respond("POST", REVOKE_PATH, 200, "");
+            for (String host : List.of("localhost", "127.0.0.1")) {
+                URI issuer = URI.create("http://" + host + ":" + zone.issuer().getPort());
+                URI endpoint = issuer.resolve(REVOKE_PATH);
+                AuthorizationServerDiscoveryConformanceTest.serve(
+                        zone, Map.of("issuer", issuer.toString(), "revocation_endpoint", endpoint.toString()));
+
+                TokenRevocationClient.builder(issuer)
+                        .clientId(CLIENT_ID)
+                        .build()
+                        .revokeToken("token");
+                TokenRevocationClient.builder(metadata(issuer, endpoint))
+                        .clientId(CLIENT_ID)
+                        .build()
+                        .revokeToken("token");
+            }
+            assertThat(zone.requests())
+                    .extracting(RecordedRequest::path)
+                    .containsExactly(
+                            StubZone.DISCOVERY_PATH,
+                            REVOKE_PATH,
+                            REVOKE_PATH,
+                            StubZone.DISCOVERY_PATH,
+                            REVOKE_PATH,
+                            REVOKE_PATH);
+        }
     }
 
     @Test

@@ -61,7 +61,7 @@ public final class AuthorizationServerDiscovery {
      * @param issuer the authorization server's issuer identifier, such as {@code
      *     https://acme.keycard.cloud}
      * @return the parsed metadata
-     * @throws ConfigurationException when the issuer is empty or not an absolute http(s) URL
+     * @throws ConfigurationException when the issuer is empty or not HTTPS or loopback HTTP
      * @throws HttpStatusException on a non-2xx response
      * @throws OAuthProtocolException on an issuer mismatch ({@link
      *     OAuthProtocolException#ISSUER_MISMATCH}) or a malformed document ({@link
@@ -86,7 +86,7 @@ public final class AuthorizationServerDiscovery {
      *
      * @param issuer the authorization server's issuer identifier
      * @return the parsed metadata
-     * @throws ConfigurationException when the issuer is not an absolute http(s) URL
+     * @throws ConfigurationException when the issuer is not HTTPS or loopback HTTP
      * @throws HttpStatusException on a non-2xx response
      * @throws OAuthProtocolException on an issuer mismatch or a malformed document
      * @throws NetworkException on a transport failure or timeout
@@ -104,16 +104,15 @@ public final class AuthorizationServerDiscovery {
     /**
      * The metadata URL for an issuer: the well-known segment goes between the host and any issuer
      * path (RFC 8414 §3.1).
+     *
+     * @param issuer the authorization server's issuer identifier
+     * @return the discovery URL
+     * @throws ConfigurationException when the issuer is not HTTPS or loopback HTTP, or has a
+     *     query or fragment
      */
-    static URI metadataUrl(URI issuer) {
+    public static URI metadataUrl(URI issuer) {
+        RequestUris.requireAuthorizationServerUrl(issuer, "issuer");
         String scheme = issuer.getScheme();
-        if (!issuer.isAbsolute()
-                || scheme == null
-                || !(scheme.equalsIgnoreCase("https") || scheme.equalsIgnoreCase("http"))
-                || issuer.getRawAuthority() == null
-                || issuer.getHost() == null) {
-            throw new ConfigurationException("issuer must be an absolute http(s) URL, got " + issuer);
-        }
         if (issuer.getRawQuery() != null || issuer.getRawFragment() != null) {
             throw new ConfigurationException("issuer must not carry a query or fragment, got " + issuer);
         }

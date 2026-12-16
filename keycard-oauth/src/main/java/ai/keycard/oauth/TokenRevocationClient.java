@@ -43,13 +43,12 @@ public final class TokenRevocationClient {
     /**
      * A builder that resolves the revocation endpoint by discovery.
      *
-     * @param issuer the zone's HTTPS issuer
+     * @param issuer the zone's issuer
      * @return a new builder
-     * @throws ConfigurationException if the issuer is not an HTTPS issuer URL
+     * @throws ConfigurationException if the issuer is not HTTPS or loopback HTTP
      */
     public static Builder builder(URI issuer) {
         AuthorizationServerDiscovery.metadataUrl(Objects.requireNonNull(issuer, "issuer"));
-        requireHttps(issuer, "issuer");
         return new Builder(issuer, null);
     }
 
@@ -58,10 +57,10 @@ public final class TokenRevocationClient {
      *
      * @param metadata the zone's authorization server metadata
      * @return a builder that skips discovery
-     * @throws ConfigurationException if the metadata issuer is not an HTTPS issuer URL
+     * @throws ConfigurationException if the metadata issuer is not HTTPS or loopback HTTP
      */
     public static Builder builder(AuthorizationServerMetadata metadata) {
-        requireHttps(metadata.issuer(), "issuer");
+        RequestUris.requireAuthorizationServerUrl(metadata.issuer(), "issuer");
         return new Builder(metadata.issuer(), metadata);
     }
 
@@ -70,7 +69,7 @@ public final class TokenRevocationClient {
      *
      * @param token the token to revoke
      * @throws ConfigurationException if the token is missing or empty or the metadata has no
-     *     valid HTTPS revocation endpoint
+     *     valid HTTPS or loopback HTTP revocation endpoint
      * @throws KeycardException on discovery, OAuth, HTTP or network failures
      */
     public void revokeToken(String token) {
@@ -84,7 +83,7 @@ public final class TokenRevocationClient {
      * @param token the token to revoke
      * @param tokenTypeHint the hint to send as {@code token_type_hint}
      * @throws ConfigurationException if the token is missing or empty or the metadata has no
-     *     valid HTTPS revocation endpoint
+     *     valid HTTPS or loopback HTTP revocation endpoint
      * @throws OAuthErrorException if the server returns an OAuth error such as {@code
      *     invalid_client}, {@code invalid_grant}, or {@code unsupported_token_type}
      * @throws KeycardException on discovery, HTTP or network failures
@@ -102,8 +101,7 @@ public final class TokenRevocationClient {
             }
             throw new ConfigurationException("the zone " + issuer + " advertises no revocation_endpoint");
         }
-        // RFC 7009 requires HTTPS for the token and client authentication.
-        requireHttps(endpoint, "revocation_endpoint");
+        RequestUris.requireAuthorizationServerUrl(endpoint, "revocation_endpoint");
 
         // Revocation uses the zone issuer as the private-key JWT audience.
         URI zoneIssuer = metadata.issuer();
@@ -111,12 +109,6 @@ public final class TokenRevocationClient {
         TransportResponse response = TokenEndpoint.send(transport, endpoint, form, auth, fetchTimeout);
         if (response.status() != 200) {
             throw TokenEndpoint.error(response, "token revocation request");
-        }
-    }
-
-    private static void requireHttps(URI uri, String field) {
-        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
-            throw new ConfigurationException(field + " must be an HTTPS URL");
         }
     }
 
@@ -186,7 +178,7 @@ public final class TokenRevocationClient {
 
         /**
          * The transport for discovery and revocation requests. Configure custom transports
-         * to send requests to the supplied URI over HTTPS with redirects disabled.
+         * to send requests to the supplied URI with redirects disabled.
          *
          * @param transport the transport
          * @return this builder

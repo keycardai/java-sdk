@@ -93,9 +93,8 @@ TokenRevocationClient revocation = TokenRevocationClient.builder(zone)
 revocation.revokeToken(refreshToken);
 ```
 
-Revoking a Keycard refresh token revokes its session. The client discovers the zone over HTTPS
-and requires an HTTPS revocation endpoint. Pass already discovered metadata to `builder(metadata)`
-to skip discovery.
+Revoking a Keycard refresh token revokes its session. Pass already discovered metadata to
+`builder(metadata)` to skip discovery.
 
 ## Introspect a token
 
@@ -107,9 +106,16 @@ TokenIntrospection result = introspection.introspectToken(accessToken);
 ```
 
 An inactive token returns a `TokenIntrospection` with `active() == false` rather than throwing.
-The client discovers the zone over HTTPS, requires an HTTPS introspection endpoint, and never
-caches introspection results. Pass already discovered metadata to `builder(metadata)` to skip
-discovery.
+The client never caches introspection results. Pass already discovered metadata to
+`builder(metadata)` to skip discovery.
+
+## Authorization server URLs
+
+Issuers and authorization server endpoints must use HTTPS. HTTP is allowed only for
+`localhost`, an IPv4 address in `127.0.0.0/8`, or IPv6 `::1`. This also applies to
+URLs for user authorization and to metadata passed directly to a client. An invalid
+issuer throws `ConfigurationException` before discovery, and an invalid endpoint throws
+it before that endpoint is used.
 
 ## Errors
 

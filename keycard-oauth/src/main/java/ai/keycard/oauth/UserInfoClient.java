@@ -64,8 +64,8 @@ public final class UserInfoClient {
      *
      * @param accessToken the user's access token
      * @return the claims
-     * @throws ConfigurationException when the zone advertises no UserInfo endpoint, before any
-     *     request
+     * @throws ConfigurationException when the UserInfo endpoint is missing or is not HTTPS
+     *     or loopback HTTP
      * @throws OAuthErrorException with {@code invalid_token} when the endpoint answers 401
      * @throws OAuthProtocolException for a body without {@code sub}, a body that isn't JSON, or a
      *     signed ({@code application/jwt}) response
@@ -77,6 +77,7 @@ public final class UserInfoClient {
         if (endpoint == null) {
             throw new ConfigurationException("the zone at " + issuer + " advertises no userinfo_endpoint");
         }
+        RequestUris.requireAuthorizationServerUrl(endpoint, "userinfo_endpoint");
         TransportResponse response = transport.send(TransportRequest.get(endpoint, fetchTimeout)
                 .withHeader("Authorization", "Bearer " + accessToken)
                 .withHeader("Accept", "application/json"));

@@ -22,6 +22,13 @@ final class RequestUris {
 
     private RequestUris() {}
 
+    static URI requireAuthorizationServerUrl(URI uri, String field) {
+        if (!validOrigin(uri)) {
+            throw new ConfigurationException(field + " must be an HTTPS URL or an HTTP URL with a loopback host");
+        }
+        return uri;
+    }
+
     /**
      * The scheme, host and port of a URL, with ASCII letters lowercased and the default port
      * filled in for {@code http} and {@code https}. Two URLs share an origin exactly when their

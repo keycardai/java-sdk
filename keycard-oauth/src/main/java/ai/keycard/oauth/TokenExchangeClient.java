@@ -210,7 +210,7 @@ public final class TokenExchangeClient {
      *
      * @param zoneIssuer the other zone's issuer
      * @return the client for that zone
-     * @throws ConfigurationException when the issuer isn't an absolute http(s) URL
+     * @throws ConfigurationException when the issuer is not HTTPS or loopback HTTP
      */
     public TokenExchangeClient forZone(URI zoneIssuer) {
         AuthorizationServerDiscovery.metadataUrl(Objects.requireNonNull(zoneIssuer, "zoneIssuer"));
