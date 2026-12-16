@@ -508,8 +508,9 @@ final class CredentialHttpClient extends HttpClient {
 
         /**
          * The hop a redirect leads to. The method changes as in the JDK client's redirect filter: a
-         * 303 becomes a GET, and a 301 or 302 from a POST becomes a GET. A hop to another origin
-         * has its {@code Authorization} and {@code Cookie} headers removed.
+         * 303 becomes a GET, and a 301 or 302 from a POST becomes a GET. Every hop has its
+         * {@code Authorization} headers removed. A hop to another origin also has its
+         * {@code Cookie} headers removed.
          */
         private HttpRequest redirect(HttpRequest from, int status, URI target) {
             boolean toGet = status == 303
@@ -517,9 +518,8 @@ final class CredentialHttpClient extends HttpClient {
             boolean crossOrigin = !Objects.equals(RequestUris.origin(from.uri()), RequestUris.origin(target));
             HttpRequest.Builder builder = HttpRequest.newBuilder(
                             from,
-                            (name, value) -> !(crossOrigin
-                                    && (Ascii.equalsIgnoreCase(name, "Authorization")
-                                            || Ascii.equalsIgnoreCase(name, "Cookie"))))
+                            (name, value) -> !Ascii.equalsIgnoreCase(name, "Authorization")
+                                    && !(crossOrigin && Ascii.equalsIgnoreCase(name, "Cookie")))
                     .uri(target);
             if (toGet) {
                 builder.GET();
