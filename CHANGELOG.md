@@ -1,3 +1,7 @@
+## v0.15.2 (2026-12-16)
+- fix: strip caller Authorization on redirect hops (SDK-224) (#75)
+- fix: preserve an empty token_type (SDK-225) (#74)
+
 ## v0.15.1 (2026-12-15)
 - fix(oauth,mcp): require HTTPS issuers for revocation and introspect before scope checks (#69)
 
