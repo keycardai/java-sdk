@@ -134,8 +134,8 @@ public final class DeviceAuthorizationClient {
      * @param scopes requested scopes, sent space-joined; empty sends none
      * @param resources RFC 8707 resources, one {@code resource} parameter each
      * @return the authorization to show the person and poll with
-     * @throws ConfigurationException when the device authorization endpoint is missing, or the
-     *     endpoint or a verification URL is not HTTPS or loopback HTTP
+     * @throws ConfigurationException when the device authorization endpoint is missing or is
+     *     not HTTPS or loopback HTTP
      * @throws OAuthErrorException such as {@code invalid_target}, {@code invalid_scope}, {@code
      *     unauthorized_client} or {@code invalid_client}
      * @throws OAuthProtocolException with code {@code invalid_response} for a malformed response
@@ -363,7 +363,7 @@ public final class DeviceAuthorizationClient {
         try {
             URI uri = URI.create(value);
             if (uri.isAbsolute()) {
-                return RequestUris.requireAuthorizationServerUrl(uri, field);
+                return uri;
             }
         } catch (IllegalArgumentException e) {
             // falls through to the typed error

@@ -224,21 +224,6 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("device authorization rejects non-loopback HTTP verification URLs")
-    void rejectsInsecureVerificationUrls() {
-        try (StubZone zone = zone()) {
-            for (String field : List.of("verification_uri", "verification_uri_complete")) {
-                String body = AUTHORIZATION.replace(
-                        "\"" + field + "\":\"https://zone.example", "\"" + field + "\":\"http://zone.example");
-                zone.respond("POST", StubZone.DEVICE_AUTHORIZATION_PATH, 200, body);
-                assertThatThrownBy(() -> publicClient(zone).requestDeviceAuthorization(List.of(), List.of()))
-                        .isInstanceOf(ConfigurationException.class)
-                        .hasMessageContaining(field);
-            }
-        }
-    }
-
-    @Test
     @DisplayName("row 5: a missing interval is 5 seconds, and expires_at is the clock's time plus expires_in")
     void row5() {
         try (StubZone zone = zone()) {

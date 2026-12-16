@@ -113,9 +113,9 @@ The client never caches introspection results. Pass already discovered metadata 
 
 Issuers and authorization server endpoints must use HTTPS. HTTP is allowed only for
 `localhost`, an IPv4 address in `127.0.0.0/8`, or IPv6 `::1`. This also applies to
-URLs for user authorization and to metadata passed directly to a client. An invalid
-issuer throws `ConfigurationException` before discovery, and an invalid endpoint throws
-it before that endpoint is used.
+the authorization endpoint used for browser sign-in and to metadata passed directly
+to a client. An invalid issuer throws `ConfigurationException` before discovery,
+and an invalid endpoint throws it before that endpoint is used.
 
 ## Errors
 
