@@ -108,6 +108,7 @@ public final class AuthorizationServerMetadataCache {
      * @return the token endpoint
      * @throws OAuthProtocolException with {@link OAuthProtocolException#INVALID_METADATA} when the
      *     metadata has no token endpoint
+     * @throws ConfigurationException when the token endpoint is not HTTPS or loopback HTTP
      * @throws KeycardException any discovery failure, as {@link #get(URI)} throws it
      */
     public URI tokenEndpoint(URI issuer) {
@@ -128,7 +129,7 @@ public final class AuthorizationServerMetadataCache {
         AuthorizationServerMetadata metadata = get(issuer);
         URI endpoint = accessor.apply(metadata);
         if (endpoint != null) {
-            return endpoint;
+            return RequestUris.requireAuthorizationServerUrl(endpoint, field);
         }
         expireMissingEndpoint(issuer, metadata);
         throw new OAuthProtocolException(

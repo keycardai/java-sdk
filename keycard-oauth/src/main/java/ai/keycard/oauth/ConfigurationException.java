@@ -4,7 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Invalid configuration: an empty or malformed issuer, a missing credential, an out-of-range
- * option. Thrown at construction time where possible, and always before any request is sent.
+ * option. Thrown at construction time where possible, or before using the invalid setting.
  * Never retryable.
  */
 public class ConfigurationException extends KeycardException {

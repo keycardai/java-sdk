@@ -513,10 +513,10 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("introspection rejects cleartext endpoints in discovered and supplied metadata")
+    @DisplayName("row 5a: introspection rejects non-loopback HTTP endpoints in discovered and supplied metadata")
     void rejectsCleartextIntrospectionEndpoint() {
         try (StubZone zone = StubZone.start()) {
-            URI insecureEndpoint = zone.url(INTROSPECT_PATH);
+            URI insecureEndpoint = URI.create("http://zone.example" + INTROSPECT_PATH);
             AuthorizationServerDiscoveryConformanceTest.serve(
                     zone, Map.of("issuer", ISSUER.toString(), "introspection_endpoint", insecureEndpoint.toString()));
             for (TokenIntrospectionClient.Builder builder : List.of(
@@ -533,11 +533,48 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("introspection discovery requires an HTTPS issuer")
+    @DisplayName("row 5a: introspection rejects a non-loopback HTTP issuer before making requests")
     void rejectsCleartextDiscoveryIssuer() {
-        assertThatThrownBy(() -> TokenIntrospectionClient.builder(URI.create("http://zone.example")))
+        URI issuer = URI.create("http://zone.example");
+        assertThatThrownBy(() -> TokenIntrospectionClient.builder(issuer))
                 .isInstanceOf(ConfigurationException.class)
                 .hasMessageContaining("issuer must be an HTTPS URL");
+        assertThatThrownBy(() -> TokenIntrospectionClient.builder(metadata(issuer, INTROSPECTION_ENDPOINT)))
+                .isInstanceOf(ConfigurationException.class)
+                .hasMessageContaining("issuer must be an HTTPS URL");
+    }
+
+    @Test
+    @DisplayName("row 5b: introspection sends requests to HTTP loopback issuers and endpoints")
+    void introspectsOnLoopback() {
+        try (StubZone zone = StubZone.start()) {
+            zone.respond("POST", INTROSPECT_PATH, 200, "{\"active\":false}");
+            for (String host : List.of("localhost", "127.0.0.1")) {
+                URI issuer = URI.create("http://" + host + ":" + zone.issuer().getPort());
+                URI endpoint = issuer.resolve(INTROSPECT_PATH);
+                AuthorizationServerDiscoveryConformanceTest.serve(
+                        zone, Map.of("issuer", issuer.toString(), "introspection_endpoint", endpoint.toString()));
+
+                for (TokenIntrospectionClient.Builder builder : List.of(
+                        TokenIntrospectionClient.builder(issuer),
+                        TokenIntrospectionClient.builder(metadata(issuer, endpoint)))) {
+                    assertThat(builder.credential(ClientSecret.of(CLIENT_ID, CLIENT_SECRET))
+                                    .build()
+                                    .introspectToken("token")
+                                    .active())
+                            .isFalse();
+                }
+            }
+            assertThat(zone.requests())
+                    .extracting(RecordedRequest::path)
+                    .containsExactly(
+                            StubZone.DISCOVERY_PATH,
+                            INTROSPECT_PATH,
+                            INTROSPECT_PATH,
+                            StubZone.DISCOVERY_PATH,
+                            INTROSPECT_PATH,
+                            INTROSPECT_PATH);
+        }
     }
 
     @Test
@@ -610,8 +647,12 @@ class TokenIntrospectionConformanceTest {
     }
 
     private static AuthorizationServerMetadata metadata(URI endpoint) {
+        return metadata(ISSUER, endpoint);
+    }
+
+    private static AuthorizationServerMetadata metadata(URI issuer, URI endpoint) {
         return new AuthorizationServerMetadata(
-                ISSUER, null, null, null, null, null, null, null, null, endpoint, List.of(), List.of(), List.of(),
+                issuer, null, null, null, null, null, null, null, null, endpoint, List.of(), List.of(), List.of(),
                 List.of(), List.of(), Map.of());
     }
 

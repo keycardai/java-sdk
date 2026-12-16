@@ -144,6 +144,7 @@ public final class AuthorizationCodeClient {
      * @param scopes requested scopes, joined with spaces; empty sends none
      * @param resources RFC 8707 resources, one {@code resource} parameter per distinct value
      * @return the URL
+     * @throws ConfigurationException when the authorization endpoint is not HTTPS or loopback HTTP
      */
     public static URI buildAuthorizeUrl(
             URI authorizationEndpoint,
@@ -153,6 +154,7 @@ public final class AuthorizationCodeClient {
             @Nullable String state,
             List<String> scopes,
             List<URI> resources) {
+        RequestUris.requireAuthorizationServerUrl(authorizationEndpoint, "authorization_endpoint");
         List<String[]> params = new ArrayList<>();
         params.add(new String[] {"response_type", "code"});
         params.add(new String[] {"client_id", clientId});
@@ -204,7 +206,8 @@ public final class AuthorizationCodeClient {
      * @param scopes requested scopes
      * @param resources RFC 8707 resources
      * @return the URL
-     * @throws ConfigurationException when the client id can't be determined
+     * @throws ConfigurationException when the client id can't be determined or the authorization
+     *     endpoint is not HTTPS or loopback HTTP
      * @throws KeycardException when discovery fails or advertises no authorization endpoint
      */
     public URI authorizeUrl(

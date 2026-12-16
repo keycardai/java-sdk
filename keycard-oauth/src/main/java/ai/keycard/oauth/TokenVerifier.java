@@ -80,7 +80,8 @@ public final class TokenVerifier {
      *
      * @param issuers the trusted issuers
      * @return a new builder
-     * @throws ConfigurationException when no issuer is given
+     * @throws ConfigurationException when no issuer is given or an issuer is not HTTPS or
+     *     loopback HTTP
      */
     public static Builder builder(URI... issuers) {
         return new Builder(List.of(issuers));
@@ -192,7 +193,8 @@ public final class TokenVerifier {
         private Builder(List<URI> issuers) {
             List<URI> values = new ArrayList<>();
             for (URI issuer : issuers) {
-                values.add(Objects.requireNonNull(issuer, "issuer"));
+                values.add(
+                        RequestUris.requireAuthorizationServerUrl(Objects.requireNonNull(issuer, "issuer"), "issuer"));
             }
             if (values.isEmpty()) {
                 throw new ConfigurationException("TokenVerifier requires at least one trusted issuer");

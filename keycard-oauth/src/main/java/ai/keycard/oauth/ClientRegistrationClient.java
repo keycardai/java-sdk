@@ -72,7 +72,8 @@ public final class ClientRegistrationClient {
      *
      * @param request the client metadata
      * @return the registered client
-     * @throws ConfigurationException when the zone advertises no registration endpoint
+     * @throws ConfigurationException when the registration endpoint is missing or is not HTTPS
+     *     or loopback HTTP
      * @throws OAuthErrorException for an RFC 7591 §3.2.2 error, such as {@code
      *     invalid_redirect_uri} or {@code invalid_client_metadata}, which are retryable only on HTTP
      *     429 or 5xx
@@ -85,6 +86,7 @@ public final class ClientRegistrationClient {
         if (endpoint == null) {
             throw new ConfigurationException("the zone " + issuer + " advertises no registration_endpoint");
         }
+        RequestUris.requireAuthorizationServerUrl(endpoint, "registration_endpoint");
         TransportRequest post = TransportRequest.post(
                         endpoint, "application/json", JSONObjectUtils.toJSONString(request.metadata()), fetchTimeout)
                 .withHeader("Accept", "application/json");

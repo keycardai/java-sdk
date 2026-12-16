@@ -125,6 +125,8 @@ public final class JwksKeyring implements VerificationKeyring {
      * @param issuer the token's issuer, already checked against the verifier's trusted set
      * @param kid the token header's key id
      * @return the public key
+     * @throws ConfigurationException when the issuer or {@code jwks_uri} is not HTTPS or
+     *     loopback HTTP
      * @throws JwksException.Discovery when discovery fails or has no {@code jwks_uri}
      * @throws JwksException.UriValidation when the {@code jwks_uri} is cross-origin
      * @throws JwksException.Fetch when the key set can't be fetched or parsed
@@ -142,6 +144,8 @@ public final class JwksKeyring implements VerificationKeyring {
      * @param kid the token header's key id
      * @param algorithm the token header's algorithm
      * @return the public key
+     * @throws ConfigurationException when the issuer or {@code jwks_uri} is not HTTPS or
+     *     loopback HTTP
      * @throws JwksException.Discovery when discovery fails or has no {@code jwks_uri}
      * @throws JwksException.UriValidation when the {@code jwks_uri} is cross-origin
      * @throws JwksException.Fetch when the key set can't be fetched or parsed
@@ -232,6 +236,8 @@ public final class JwksKeyring implements VerificationKeyring {
         URI jwksUri;
         try {
             jwksUri = metadata.requireEndpoint(issuer, "jwks_uri", AuthorizationServerMetadata::jwksUri);
+        } catch (ConfigurationException e) {
+            throw e;
         } catch (KeycardException e) {
             throw new JwksException.Discovery("JWKS discovery for " + issuer + " failed: " + e.getMessage(), e);
         }

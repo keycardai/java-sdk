@@ -184,6 +184,46 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
+    @DisplayName("row 30: device grant rejects missing or insecure endpoints before using them")
+    void rejectsMissingOrInsecureEndpoints() {
+        try (StubZone zone = StubZone.start()) {
+            DeviceAuthorization authorization = new DeviceAuthorization(
+                    "device",
+                    "code",
+                    zone.url("/verify"),
+                    null,
+                    Duration.ofMinutes(10),
+                    Duration.ofSeconds(5),
+                    Instant.MAX);
+            for (String field : List.of("device_authorization_endpoint", "token_endpoint")) {
+                List<Map<String, Object>> documents = List.of(
+                        Map.of("issuer", zone.issuer().toString()),
+                        Map.of("issuer", zone.issuer().toString(), field, "http://zone.example/" + field),
+                        Map.of("issuer", zone.issuer().toString(), field, "ftp://zone.example/" + field));
+                for (Map<String, Object> document : documents) {
+                    AuthorizationServerDiscoveryConformanceTest.serve(zone, document);
+                    DeviceAuthorizationClient client = DeviceAuthorizationClient.builder(zone.issuer())
+                            .clientId("device-cli")
+                            .build();
+                    assertThatThrownBy(() -> {
+                                if (field.equals("token_endpoint")) {
+                                    client.pollOnce(authorization);
+                                } else {
+                                    client.requestDeviceAuthorization(List.of(), List.of());
+                                }
+                            })
+                            .isInstanceOf(ConfigurationException.class)
+                            .hasMessageContaining(field);
+                }
+            }
+            assertThat(zone.requests())
+                    .extracting(RecordedRequest::path)
+                    .containsOnly(StubZone.DISCOVERY_PATH)
+                    .hasSize(6);
+        }
+    }
+
+    @Test
     @DisplayName("row 5: a missing interval is 5 seconds, and expires_at is the clock's time plus expires_in")
     void row5() {
         try (StubZone zone = zone()) {

@@ -51,13 +51,12 @@ public final class TokenIntrospectionClient {
     /**
      * A builder that resolves the introspection endpoint by discovery.
      *
-     * @param issuer the zone's HTTPS issuer
+     * @param issuer the zone's issuer
      * @return a new builder
-     * @throws ConfigurationException if the issuer is not an HTTPS issuer URL
+     * @throws ConfigurationException if the issuer is not HTTPS or loopback HTTP
      */
     public static Builder builder(URI issuer) {
         AuthorizationServerDiscovery.metadataUrl(Objects.requireNonNull(issuer, "issuer"));
-        requireHttps(issuer, "issuer");
         return new Builder(issuer, null);
     }
 
@@ -66,9 +65,11 @@ public final class TokenIntrospectionClient {
      *
      * @param metadata the zone's authorization server metadata
      * @return a builder that skips discovery
+     * @throws ConfigurationException if the metadata issuer is not HTTPS or loopback HTTP
      */
     public static Builder builder(AuthorizationServerMetadata metadata) {
         Objects.requireNonNull(metadata, "metadata");
+        RequestUris.requireAuthorizationServerUrl(metadata.issuer(), "issuer");
         return new Builder(metadata.issuer(), metadata);
     }
 
@@ -78,7 +79,7 @@ public final class TokenIntrospectionClient {
      * @param token the access token or refresh token to check
      * @return the introspection result
      * @throws ConfigurationException if the token is missing or empty or the metadata has no
-     *     valid HTTPS introspection endpoint
+     *     valid HTTPS or loopback HTTP introspection endpoint
      * @throws OAuthErrorException if the server returns an OAuth error such as {@code
      *     invalid_client} or {@code invalid_request}
      * @throws OAuthProtocolException with {@link OAuthProtocolException#INVALID_RESPONSE} if the
@@ -96,7 +97,7 @@ public final class TokenIntrospectionClient {
      * @param tokenTypeHint the hint to send as {@code token_type_hint}, or {@code null} to omit it
      * @return the introspection result
      * @throws ConfigurationException if the token is missing or empty or the metadata has no
-     *     valid HTTPS introspection endpoint
+     *     valid HTTPS or loopback HTTP introspection endpoint
      * @throws OAuthErrorException if the server returns an OAuth error such as {@code
      *     invalid_client} or {@code invalid_request}
      * @throws OAuthProtocolException with {@link OAuthProtocolException#INVALID_RESPONSE} if the
@@ -121,8 +122,7 @@ public final class TokenIntrospectionClient {
             }
             throw new ConfigurationException("the zone " + issuer + " advertises no introspection_endpoint");
         }
-        // RFC 7662 requires HTTPS for the token and client authentication.
-        requireHttps(endpoint, "introspection_endpoint");
+        RequestUris.requireAuthorizationServerUrl(endpoint, "introspection_endpoint");
 
         // Introspection uses the zone issuer as the private-key JWT audience.
         URI zoneIssuer = metadata.issuer();
@@ -242,12 +242,6 @@ public final class TokenIntrospectionClient {
         return new OAuthProtocolException(message, OAuthProtocolException.INVALID_RESPONSE);
     }
 
-    private static void requireHttps(URI uri, String field) {
-        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
-            throw new ConfigurationException(field + " must be an HTTPS URL");
-        }
-    }
-
     /** Configures a {@link TokenIntrospectionClient}. */
     public static final class Builder {
 
@@ -284,7 +278,7 @@ public final class TokenIntrospectionClient {
 
         /**
          * The transport for discovery and introspection requests. Configure custom transports
-         * to send requests to the supplied URI over HTTPS with redirects disabled.
+         * to send requests to the supplied URI with redirects disabled.
          *
          * @param transport the transport
          * @return this builder
