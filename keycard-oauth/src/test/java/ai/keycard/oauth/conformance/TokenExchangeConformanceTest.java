@@ -19,6 +19,7 @@ import ai.keycard.oauth.OAuthProtocolException;
 import ai.keycard.oauth.TokenExchangeClient;
 import ai.keycard.oauth.TokenExchangeContext;
 import ai.keycard.oauth.TokenExchangeRequest;
+import ai.keycard.oauth.TokenPresentation;
 import ai.keycard.oauth.TokenResponse;
 import ai.keycard.oauth.TokenTypes;
 import ai.keycard.oauth.TransportResponse;
@@ -763,6 +764,15 @@ class TokenExchangeConformanceTest {
         TokenResponse token = exchange("{\"access_token\":\"t\",\"token_type\":null}");
 
         assertThat(token.tokenType()).isEqualTo("Bearer");
+    }
+
+    @Test
+    @DisplayName("row 31c: an empty token_type is kept and placement sends it as Bearer")
+    void row31c() {
+        TokenResponse token = exchange("{\"access_token\":\"t\",\"token_type\":\"\"}");
+
+        assertThat(token.tokenType()).isEmpty();
+        assertThat(TokenPresentation.of(token).headers()).containsEntry("Authorization", "Bearer t");
     }
 
     private TokenResponse exchange(String body) {

@@ -147,7 +147,7 @@ final class TokenEndpoint {
         Object scope = document.get("scope");
         return new TokenResponse(
                 accessToken,
-                tokenType == null || ((String) tokenType).isEmpty() ? "Bearer" : (String) tokenType,
+                tokenType == null ? "Bearer" : (String) tokenType,
                 expiresIn(document.get("expires_in"), operation),
                 scope == null && preserveMissingScope ? null : scopes(scope, operation),
                 optionalString(document, "issued_token_type", operation),
