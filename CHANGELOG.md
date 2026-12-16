@@ -1,3 +1,6 @@
+## v0.18.0 (2026-12-16)
+- feat(oauth): accept pre-discovered metadata in token clients (SDK-266) (#83)
+
 ## v0.17.0 (2026-12-16)
 
 ### BREAKING CHANGE
