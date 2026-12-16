@@ -69,6 +69,12 @@ final class CredentialHttpClient extends HttpClient {
                     "the base HttpClient follows redirects; it must use HttpClient.Redirect.NEVER so this client"
                             + " checks each hop");
         }
+        if (base.cookieHandler().isPresent()) {
+            throw new ConfigurationException("the base HttpClient must not have a cookie handler");
+        }
+        if (base.authenticator().isPresent()) {
+            throw new ConfigurationException("the base HttpClient must not have an authenticator");
+        }
         this.context = context;
         this.base = base;
         this.allowHeader = allowHeader;

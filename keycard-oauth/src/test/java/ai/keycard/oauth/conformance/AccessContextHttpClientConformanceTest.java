@@ -19,7 +19,9 @@ import ai.keycard.oauth.testing.StubZone.StubResponse;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.Authenticator;
 import java.net.ConnectException;
+import java.net.CookieManager;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -1153,6 +1155,30 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
+    @DisplayName("Credential Placement, Applying to a request: a base client with a cookie handler is refused")
+    void baseClientMustNotHaveCookieHandler() {
+        HttpClient base =
+                HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
+
+        assertThatThrownBy(() ->
+                        new AccessContext().httpClientBuilder().baseClient(base).build())
+                .isInstanceOf(ConfigurationException.class)
+                .hasMessageContaining("cookie handler");
+    }
+
+    @Test
+    @DisplayName("Credential Placement, Applying to a request: a base client with an authenticator is refused")
+    void baseClientMustNotHaveAuthenticator() {
+        HttpClient base =
+                HttpClient.newBuilder().authenticator(new Authenticator() {}).build();
+
+        assertThatThrownBy(() ->
+                        new AccessContext().httpClientBuilder().baseClient(base).build())
+                .isInstanceOf(ConfigurationException.class)
+                .hasMessageContaining("authenticator");
+    }
+
+    @Test
     @DisplayName("a header the JDK client refuses to set fails invalid_method and is not sent")
     void jdkRestrictedHeader() {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
@@ -1499,14 +1525,10 @@ class AccessContextHttpClientConformanceTest {
     @Test
     @DisplayName("the client reports the base client's settings, and Redirect.NORMAL")
     void reportsBaseSettings() throws Exception {
-        java.net.CookieManager cookies = new java.net.CookieManager();
-        java.net.Authenticator authenticator = new java.net.Authenticator() {};
         java.util.concurrent.Executor executor = Runnable::run;
         HttpClient base = HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .connectTimeout(java.time.Duration.ofSeconds(3))
-                .cookieHandler(cookies)
-                .authenticator(authenticator)
                 .proxy(java.net.ProxySelector.of(null))
                 .executor(executor)
                 .version(HttpClient.Version.HTTP_1_1)
@@ -1516,8 +1538,8 @@ class AccessContextHttpClientConformanceTest {
                 new AccessContext().httpClientBuilder().baseClient(base).build();
 
         assertThat(client.followRedirects()).isEqualTo(HttpClient.Redirect.NORMAL);
-        assertThat(client.cookieHandler()).containsSame(cookies);
-        assertThat(client.authenticator()).containsSame(authenticator);
+        assertThat(client.cookieHandler()).isEmpty();
+        assertThat(client.authenticator()).isEmpty();
         assertThat(client.executor()).containsSame(executor);
         assertThat(client.connectTimeout()).isEqualTo(base.connectTimeout());
         assertThat(client.proxy()).isEqualTo(base.proxy());
