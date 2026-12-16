@@ -345,7 +345,8 @@ public final class DelegationClient {
         }
 
         /**
-         * Sends requests through this JDK client with redirects disabled.
+         * Sends requests through this JDK client. The client must use
+         * {@link HttpClient.Redirect#NEVER}.
          *
          * @param client the client
          * @return this builder

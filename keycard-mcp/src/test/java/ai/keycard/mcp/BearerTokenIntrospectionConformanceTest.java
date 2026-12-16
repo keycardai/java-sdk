@@ -17,6 +17,7 @@ import ai.keycard.oauth.testing.IntrospectionStub;
 import ai.keycard.oauth.testing.StubZone;
 import ai.keycard.oauth.testing.StubZone.StubResponse;
 import java.io.IOException;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 import java.time.Duration;
@@ -205,13 +206,34 @@ class BearerTokenIntrospectionConformanceTest {
     @DisplayName("a redirect-following JDK transport fails at construction")
     void rejectsRedirectFollowingTransport() {
         try (StubZone zone = zone()) {
-            KeycardHttpTransport redirects = KeycardHttpTransport.of(HttpClient.newBuilder()
+            HttpClient redirects = HttpClient.newBuilder()
                     .followRedirects(HttpClient.Redirect.NORMAL)
-                    .build());
-            assertThatThrownBy(
-                            () -> filter(zone).introspectionTransport(redirects).build())
+                    .build();
+            assertThatThrownBy(() -> filter(zone)
+                            .introspectionTransport(KeycardHttpTransport.of(redirects))
+                            .build())
                     .isInstanceOf(ConfigurationException.class)
                     .hasMessageContaining("redirects to be disabled");
+        }
+    }
+
+    @Test
+    @DisplayName("row 12c: the AuthProvider JDK client option requires redirects to be disabled")
+    void authProviderRequiresRedirectsDisabled() {
+        URI issuer = URI.create("https://zone.example");
+        HttpClient noRedirects = HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+        assertThat(AuthProvider.builder(issuer)
+                        .audiences(AUDIENCE)
+                        .httpClient(noRedirects)
+                        .build())
+                .isNotNull();
+        for (HttpClient.Redirect policy : List.of(HttpClient.Redirect.NORMAL, HttpClient.Redirect.ALWAYS)) {
+            HttpClient redirects =
+                    HttpClient.newBuilder().followRedirects(policy).build();
+            assertThatThrownBy(() -> AuthProvider.builder(issuer).httpClient(redirects))
+                    .isInstanceOf(ConfigurationException.class);
         }
     }
 

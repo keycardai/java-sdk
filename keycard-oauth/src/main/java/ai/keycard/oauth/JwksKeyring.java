@@ -445,10 +445,12 @@ public final class JwksKeyring implements VerificationKeyring {
         }
 
         /**
-         * Sends requests through a caller-configured JDK client.
+         * Sends requests through a caller-configured JDK client. The client must use
+         * {@link HttpClient.Redirect#NEVER}.
          *
          * @param client the client
          * @return this builder
+         * @throws ConfigurationException if the client follows redirects
          */
         public Builder httpClient(HttpClient client) {
             return transport(KeycardHttpTransport.of(client));

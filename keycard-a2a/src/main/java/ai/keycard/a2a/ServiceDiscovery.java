@@ -161,10 +161,12 @@ public final class ServiceDiscovery {
         }
 
         /**
-         * Sends requests through this JDK client.
+         * Sends requests through this JDK client. The client must use
+         * {@link HttpClient.Redirect#NEVER}.
          *
          * @param client the client
          * @return this builder
+         * @throws ai.keycard.oauth.ConfigurationException if the client follows redirects
          */
         public Builder httpClient(HttpClient client) {
             return transport(KeycardHttpTransport.of(client));

@@ -97,12 +97,13 @@ public interface KeycardHttpTransport {
     }
 
     /**
-     * A transport over a caller-configured JDK {@link HttpClient}. The client's own settings
-     * (proxy, SSL context, redirect policy) apply; each request is still bounded by its {@link
-     * TransportRequest#timeout()}.
+     * A transport over a caller-configured JDK {@link HttpClient}. The client must use
+     * {@link HttpClient.Redirect#NEVER}. Its other settings (such as proxy and SSL context)
+     * apply; each request is bounded by its {@link TransportRequest#timeout()}.
      *
      * @param client the client to send with
      * @return a new transport
+     * @throws ConfigurationException if the client follows redirects
      */
     static KeycardHttpTransport of(HttpClient client) {
         return new JdkHttpTransport(client);

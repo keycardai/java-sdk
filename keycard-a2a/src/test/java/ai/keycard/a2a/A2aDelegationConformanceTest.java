@@ -509,6 +509,25 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
+    @DisplayName("row 12c: A2A JDK client options require redirects to be disabled")
+    void requiresRedirectsDisabled() {
+        HttpClient noRedirects = HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+        URI issuer = URI.create("https://zone.example");
+        assertThat(DelegationClient.builder(issuer).httpClient(noRedirects)).isNotNull();
+        assertThat(ServiceDiscovery.builder().httpClient(noRedirects).build()).isNotNull();
+        for (HttpClient.Redirect policy : List.of(HttpClient.Redirect.NORMAL, HttpClient.Redirect.ALWAYS)) {
+            HttpClient redirects =
+                    HttpClient.newBuilder().followRedirects(policy).build();
+            assertThatThrownBy(() -> DelegationClient.builder(issuer).httpClient(redirects))
+                    .isInstanceOf(ConfigurationException.class);
+            assertThatThrownBy(() -> ServiceDiscovery.builder().httpClient(redirects))
+                    .isInstanceOf(ConfigurationException.class);
+        }
+    }
+
+    @Test
     @DisplayName("row 17: a relative same-origin redirect returns an invocation error")
     void row17() {
         try (StubZone zone = zone();

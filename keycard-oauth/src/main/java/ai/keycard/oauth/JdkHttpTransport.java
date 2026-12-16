@@ -37,12 +37,14 @@ final class JdkHttpTransport implements KeycardHttpTransport {
 
     JdkHttpTransport(HttpClient client) {
         this.client = Objects.requireNonNull(client, "client");
+        requireRedirectsDisabled();
     }
 
     @Override
     public void requireRedirectsDisabled() {
         if (client.followRedirects() != HttpClient.Redirect.NEVER) {
-            throw new ConfigurationException("this operation requires HTTP redirects to be disabled");
+            throw new ConfigurationException(
+                    "this operation requires HTTP redirects to be disabled; the HttpClient must use HttpClient.Redirect.NEVER");
         }
     }
 

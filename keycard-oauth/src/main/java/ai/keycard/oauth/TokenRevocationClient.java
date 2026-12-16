@@ -189,16 +189,14 @@ public final class TokenRevocationClient {
         }
 
         /**
-         * Sends requests through this JDK client with redirects disabled.
+         * Sends requests through this JDK client. The client must use
+         * {@link HttpClient.Redirect#NEVER}.
          *
          * @param client the client
          * @return this builder
          * @throws ConfigurationException if the client follows redirects
          */
         public Builder httpClient(HttpClient client) {
-            if (client.followRedirects() != HttpClient.Redirect.NEVER) {
-                throw new ConfigurationException("token revocation requires HTTP redirects to be disabled");
-            }
             return transport(KeycardHttpTransport.of(client));
         }
 
