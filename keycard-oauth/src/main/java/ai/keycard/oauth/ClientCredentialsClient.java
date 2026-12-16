@@ -39,24 +39,29 @@ public final class ClientCredentialsClient {
     private final @Nullable ClientAuthenticator credential;
     private final KeycardHttpTransport transport;
     private final Duration fetchTimeout;
-    private final AuthorizationServerMetadataCache metadata;
+    private final @Nullable AuthorizationServerMetadataCache metadata;
+    private final @Nullable URI suppliedEndpoint;
 
     private ClientCredentialsClient(Builder builder) {
-        this.issuer = builder.issuer;
+        this.issuer = TokenEndpoint.selectIssuer(builder.issuer, builder.suppliedMetadata);
+        this.suppliedEndpoint =
+                builder.suppliedMetadata == null ? null : TokenEndpoint.suppliedEndpoint(builder.suppliedMetadata);
         this.credential = builder.credential;
         this.transport = builder.transport;
         this.fetchTimeout = builder.fetchTimeout;
-        this.metadata = builder.metadataCache != null
-                ? builder.metadataCache
-                : AuthorizationServerMetadataCache.builder()
-                        .discovery(AuthorizationServerDiscovery.builder()
-                                .transport(builder.transport)
-                                .fetchTimeout(builder.fetchTimeout)
-                                .build())
-                        .clock(builder.clock)
-                        .discoveryTtl(builder.discoveryTtl)
-                        .negativeTtl(builder.negativeTtl)
-                        .build();
+        this.metadata = suppliedEndpoint != null
+                ? null
+                : builder.metadataCache != null
+                        ? builder.metadataCache
+                        : AuthorizationServerMetadataCache.builder()
+                                .discovery(AuthorizationServerDiscovery.builder()
+                                        .transport(builder.transport)
+                                        .fetchTimeout(builder.fetchTimeout)
+                                        .build())
+                                .clock(builder.clock)
+                                .discoveryTtl(builder.discoveryTtl)
+                                .negativeTtl(builder.negativeTtl)
+                                .build();
     }
 
     /**
@@ -67,6 +72,21 @@ public final class ClientCredentialsClient {
      */
     public static Builder builder(URI issuer) {
         return new Builder(issuer);
+    }
+
+    /**
+     * Creates a builder that takes its issuer from supplied metadata.
+     *
+     * @return a builder that requires {@link Builder#metadata(AuthorizationServerMetadata)}
+     */
+    public static Builder builder() {
+        return new Builder(null);
+    }
+
+    private URI tokenEndpoint() {
+        return suppliedEndpoint != null
+                ? suppliedEndpoint
+                : Objects.requireNonNull(metadata).tokenEndpoint(issuer);
     }
 
     /**
@@ -97,7 +117,7 @@ public final class ClientCredentialsClient {
             throw new ConfigurationException(
                     "client credentials needs a credential, or a clientAssertion on the request");
         }
-        URI endpoint = metadata.tokenEndpoint(issuer);
+        URI endpoint = tokenEndpoint();
 
         Map<String, List<String>> form = new LinkedHashMap<>();
         form.put("grant_type", List.of(TokenTypes.CLIENT_CREDENTIALS_GRANT));
@@ -135,7 +155,8 @@ public final class ClientCredentialsClient {
     /** Configures a {@link ClientCredentialsClient}. */
     public static final class Builder {
 
-        private final URI issuer;
+        private final @Nullable URI issuer;
+        private @Nullable AuthorizationServerMetadata suppliedMetadata;
         private @Nullable ClientAuthenticator credential;
         private KeycardHttpTransport transport;
         private Duration fetchTimeout = KeycardHttpTransport.DEFAULT_TIMEOUT;
@@ -144,8 +165,10 @@ public final class ClientCredentialsClient {
         private Clock clock = Clock.systemUTC();
         private @Nullable AuthorizationServerMetadataCache metadataCache;
 
-        private Builder(URI issuer) {
-            AuthorizationServerDiscovery.metadataUrl(Objects.requireNonNull(issuer, "issuer"));
+        private Builder(@Nullable URI issuer) {
+            if (issuer != null) {
+                AuthorizationServerDiscovery.metadataUrl(issuer);
+            }
             this.issuer = issuer;
             this.transport = KeycardHttpTransport.create();
         }
@@ -261,6 +284,17 @@ public final class ClientCredentialsClient {
          */
         public Builder metadataCache(AuthorizationServerMetadataCache metadataCache) {
             this.metadataCache = Objects.requireNonNull(metadataCache, "metadataCache");
+            return this;
+        }
+
+        /**
+         * Supplies caller-refreshed metadata instead of discovering the token endpoint.
+         *
+         * @param metadata metadata for this client's issuer
+         * @return this builder
+         */
+        public Builder metadata(AuthorizationServerMetadata metadata) {
+            this.suppliedMetadata = Objects.requireNonNull(metadata, "metadata");
             return this;
         }
 

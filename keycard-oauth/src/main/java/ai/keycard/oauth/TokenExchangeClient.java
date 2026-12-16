@@ -48,7 +48,8 @@ public final class TokenExchangeClient {
     private final @Nullable IdentityTokenSource actor;
     private final KeycardHttpTransport transport;
     private final Duration fetchTimeout;
-    private final AuthorizationServerMetadataCache metadata;
+    private final @Nullable AuthorizationServerMetadataCache metadata;
+    private final @Nullable URI suppliedEndpoint;
 
     private TokenExchangeClient(URI issuer, TokenExchangeClient template) {
         this.issuer = issuer;
@@ -57,25 +58,30 @@ public final class TokenExchangeClient {
         this.transport = template.transport;
         this.fetchTimeout = template.fetchTimeout;
         this.metadata = template.metadata;
+        this.suppliedEndpoint = template.suppliedEndpoint;
     }
 
     private TokenExchangeClient(Builder builder) {
-        this.issuer = builder.issuer;
+        this.issuer = TokenEndpoint.selectIssuer(builder.issuer, builder.suppliedMetadata);
+        this.suppliedEndpoint =
+                builder.suppliedMetadata == null ? null : TokenEndpoint.suppliedEndpoint(builder.suppliedMetadata);
         this.credential = builder.credential;
         this.actor = builder.actor;
         this.transport = builder.transport;
         this.fetchTimeout = builder.fetchTimeout;
-        this.metadata = builder.metadataCache != null
-                ? builder.metadataCache
-                : AuthorizationServerMetadataCache.builder()
-                        .discovery(AuthorizationServerDiscovery.builder()
-                                .transport(builder.transport)
-                                .fetchTimeout(builder.fetchTimeout)
-                                .build())
-                        .clock(builder.clock)
-                        .discoveryTtl(builder.discoveryTtl)
-                        .negativeTtl(builder.negativeTtl)
-                        .build();
+        this.metadata = suppliedEndpoint != null
+                ? null
+                : builder.metadataCache != null
+                        ? builder.metadataCache
+                        : AuthorizationServerMetadataCache.builder()
+                                .discovery(AuthorizationServerDiscovery.builder()
+                                        .transport(builder.transport)
+                                        .fetchTimeout(builder.fetchTimeout)
+                                        .build())
+                                .clock(builder.clock)
+                                .discoveryTtl(builder.discoveryTtl)
+                                .negativeTtl(builder.negativeTtl)
+                                .build();
     }
 
     /**
@@ -86,6 +92,21 @@ public final class TokenExchangeClient {
      */
     public static Builder builder(URI issuer) {
         return new Builder(issuer);
+    }
+
+    /**
+     * Creates a builder that takes its issuer from supplied metadata.
+     *
+     * @return a builder that requires {@link Builder#metadata(AuthorizationServerMetadata)}
+     */
+    public static Builder builder() {
+        return new Builder(null);
+    }
+
+    private URI tokenEndpoint() {
+        return suppliedEndpoint != null
+                ? suppliedEndpoint
+                : Objects.requireNonNull(metadata).tokenEndpoint(issuer);
     }
 
     /**
@@ -121,9 +142,8 @@ public final class TokenExchangeClient {
         if (credential == null) {
             throw new ConfigurationException("exchangeToken(subjectToken, resource) needs a credential");
         }
-        TokenExchangeRequest request =
-                credential.prepareTokenExchangeRequest(TokenExchangeContext.of(subjectToken, resource, issuer)
-                        .withTokenEndpoint(metadata.tokenEndpoint(issuer)));
+        TokenExchangeRequest request = credential.prepareTokenExchangeRequest(
+                TokenExchangeContext.of(subjectToken, resource, issuer).withTokenEndpoint(tokenEndpoint()));
         if (scope != null) {
             request = request.toBuilder().scope(scope).build();
         }
@@ -214,6 +234,12 @@ public final class TokenExchangeClient {
      */
     public TokenExchangeClient forZone(URI zoneIssuer) {
         AuthorizationServerDiscovery.metadataUrl(Objects.requireNonNull(zoneIssuer, "zoneIssuer"));
+        if (suppliedEndpoint != null) {
+            if (!TokenEndpoint.sameIssuer(issuer, zoneIssuer)) {
+                throw new ConfigurationException("zone issuer does not match the supplied metadata issuer");
+            }
+            return this;
+        }
         return new TokenExchangeClient(zoneIssuer, this);
     }
 
@@ -231,7 +257,7 @@ public final class TokenExchangeClient {
             throw new ConfigurationException(
                     "token exchange needs client authentication: a credential that provides it, or a clientAssertion on the request");
         }
-        URI endpoint = metadata.tokenEndpoint(issuer);
+        URI endpoint = tokenEndpoint();
         ClientAuthentication auth = new ClientAuthentication(Map.of(), Map.of());
         if (request.clientAssertion() == null && credential != null) {
             if (prepareAssertion) {
@@ -312,7 +338,8 @@ public final class TokenExchangeClient {
     /** Configures a {@link TokenExchangeClient}. */
     public static final class Builder {
 
-        private final URI issuer;
+        private final @Nullable URI issuer;
+        private @Nullable AuthorizationServerMetadata suppliedMetadata;
         private @Nullable Credential credential;
         private @Nullable IdentityTokenSource actor;
         private KeycardHttpTransport transport;
@@ -322,8 +349,10 @@ public final class TokenExchangeClient {
         private Clock clock = Clock.systemUTC();
         private @Nullable AuthorizationServerMetadataCache metadataCache;
 
-        private Builder(URI issuer) {
-            AuthorizationServerDiscovery.metadataUrl(Objects.requireNonNull(issuer, "issuer"));
+        private Builder(@Nullable URI issuer) {
+            if (issuer != null) {
+                AuthorizationServerDiscovery.metadataUrl(issuer);
+            }
             this.issuer = issuer;
             this.transport = KeycardHttpTransport.create();
         }
@@ -441,6 +470,17 @@ public final class TokenExchangeClient {
          */
         public Builder metadataCache(AuthorizationServerMetadataCache metadataCache) {
             this.metadataCache = Objects.requireNonNull(metadataCache, "metadataCache");
+            return this;
+        }
+
+        /**
+         * Supplies caller-refreshed metadata instead of discovering the token endpoint.
+         *
+         * @param metadata metadata for this client's issuer
+         * @return this builder
+         */
+        public Builder metadata(AuthorizationServerMetadata metadata) {
+            this.suppliedMetadata = Objects.requireNonNull(metadata, "metadata");
             return this;
         }
 
