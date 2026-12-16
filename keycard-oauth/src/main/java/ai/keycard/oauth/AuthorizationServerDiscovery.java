@@ -232,10 +232,12 @@ public final class AuthorizationServerDiscovery {
         }
 
         /**
-         * Sends requests through a caller-configured JDK client (proxy, truststore, mTLS).
+         * Sends requests through a caller-configured JDK client (proxy, truststore, mTLS). The client must use
+         * {@link HttpClient.Redirect#NEVER}.
          *
          * @param client the client
          * @return this builder
+         * @throws ConfigurationException if the client follows redirects
          */
         public Builder httpClient(HttpClient client) {
             return transport(KeycardHttpTransport.of(client));
