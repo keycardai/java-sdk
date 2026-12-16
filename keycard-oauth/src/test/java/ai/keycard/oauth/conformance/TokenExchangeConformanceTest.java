@@ -3,6 +3,7 @@ package ai.keycard.oauth.conformance;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ai.keycard.oauth.AuthorizationServerMetadata;
 import ai.keycard.oauth.ClientAuthentication;
 import ai.keycard.oauth.ClientAuthenticator;
 import ai.keycard.oauth.ClientSecret;
@@ -57,6 +58,145 @@ class TokenExchangeConformanceTest {
             "{\"issuer\":\"https://acme.keycard.cloud\",\"token_endpoint\":\"https://acme.keycard.cloud/token\"}";
 
     private final TestClock clock = TestClock.start();
+
+    private static final URI SUPPLIED_ISSUER = URI.create("https://issuer.example");
+    private static final URI SUPPLIED_ENDPOINT = URI.create("https://endpoint.example/custom");
+
+    private static AuthorizationServerMetadata suppliedMetadata(URI endpoint) {
+        return new AuthorizationServerMetadata(
+                SUPPLIED_ISSUER,
+                endpoint,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(),
+                List.of(),
+                List.of(),
+                Map.of());
+    }
+
+    @Test
+    @DisplayName("row 32: supplied metadata bypasses discovery and selects the credential issuer")
+    void suppliedMetadataAuthenticates() {
+        URI withSlash = URI.create(SUPPLIED_ISSUER + "/");
+        for (boolean explicitIssuer : List.of(false, true)) {
+            URI expectedIssuer = explicitIssuer ? withSlash : SUPPLIED_ISSUER;
+            AtomicInteger postCount = new AtomicInteger();
+            var builder = explicitIssuer ? TokenExchangeClient.builder(withSlash) : TokenExchangeClient.builder();
+            builder.metadata(suppliedMetadata(SUPPLIED_ENDPOINT))
+                    .transport(request -> {
+                        postCount.incrementAndGet();
+                        assertThat(request.method()).isEqualTo("POST");
+                        assertThat(request.uri()).isEqualTo(SUPPLIED_ENDPOINT);
+                        return new TransportResponse(200, Map.of(), TOKEN_JSON);
+                    })
+                    .credential(context -> {
+                        assertThat(context.issuer()).isEqualTo(expectedIssuer);
+                        assertThat(context.tokenEndpoint()).isEqualTo(SUPPLIED_ENDPOINT);
+                        return TokenExchangeRequest.builder("subject")
+                                .clientAssertion("assertion", "jwt")
+                                .build();
+                    })
+                    .build()
+                    .exchangeToken(TokenExchangeRequest.builder("subject").build());
+            assertThat(postCount).hasValue(1);
+        }
+    }
+
+    @Test
+    @DisplayName("row 33: mismatched issuers are configuration errors")
+    void suppliedIssuerMismatch() {
+        assertThatThrownBy(() -> TokenExchangeClient.builder(URI.create("https://other.example"))
+                        .metadata(suppliedMetadata(SUPPLIED_ENDPOINT))
+                        .build())
+                .isInstanceOf(ConfigurationException.class);
+    }
+
+    @Test
+    @DisplayName("row 34: supplied metadata must have a token endpoint")
+    void suppliedEndpointMissing() {
+        assertThatThrownBy(() -> TokenExchangeClient.builder()
+                        .metadata(suppliedMetadata(null))
+                        .build())
+                .isInstanceOf(ConfigurationException.class);
+    }
+
+    @Test
+    @DisplayName("row 35: issuer-only clients discover once within the TTL")
+    void issuerOnlyCachesDiscovery() {
+        List<String> calls = new ArrayList<>();
+        var client = TokenExchangeClient.builder(SUPPLIED_ISSUER)
+                .credential(ClientSecret.of("client", "secret"))
+                .transport(request -> {
+                    calls.add(request.method());
+                    if ("GET".equals(request.method())) {
+                        return new TransportResponse(
+                                200,
+                                Map.of(),
+                                "{\"issuer\":\"" + SUPPLIED_ISSUER + "\",\"token_endpoint\":\"" + SUPPLIED_ENDPOINT
+                                        + "\"}");
+                    }
+                    assertThat(request.uri()).isEqualTo(SUPPLIED_ENDPOINT);
+                    return new TransportResponse(200, Map.of(), TOKEN_JSON);
+                })
+                .build();
+        client.exchangeToken(TokenExchangeRequest.builder("subject").build());
+        client.exchangeToken(TokenExchangeRequest.builder("subject").build());
+        assertThat(calls).containsExactly("GET", "POST", "POST");
+    }
+
+    @Test
+    @DisplayName("row 36: rejects an insecure supplied token endpoint")
+    void suppliedEndpointInsecure() {
+        assertThatThrownBy(() -> TokenExchangeClient.builder()
+                        .metadata(suppliedMetadata(URI.create("http://endpoint.example/custom")))
+                        .build())
+                .isInstanceOf(ConfigurationException.class);
+    }
+
+    @Test
+    @DisplayName("row 36a: posts to a supplied loopback HTTP endpoint")
+    void suppliedLoopbackEndpoint() {
+        URI endpoint = URI.create("http://127.0.0.1/custom");
+        List<URI> calls = new ArrayList<>();
+        TokenExchangeClient.builder()
+                .metadata(suppliedMetadata(endpoint))
+                .credential(ClientSecret.of("client", "secret"))
+                .transport(request -> {
+                    calls.add(request.uri());
+                    assertThat(request.method()).isEqualTo("POST");
+                    return new TransportResponse(200, Map.of(), TOKEN_JSON);
+                })
+                .build()
+                .exchangeToken(TokenExchangeRequest.builder("subject").build());
+        assertThat(calls).containsExactly(endpoint);
+    }
+
+    @Test
+    @DisplayName("row 36b: surfaces a token redirect as a typed HTTP error")
+    void suppliedRedirectIsHttpError() {
+        List<URI> calls = new ArrayList<>();
+        var client = TokenExchangeClient.builder()
+                .metadata(suppliedMetadata(SUPPLIED_ENDPOINT))
+                .credential(ClientSecret.of("client", "secret"))
+                .transport(request -> {
+                    calls.add(request.uri());
+                    return new TransportResponse(
+                            302,
+                            Map.of("Location", List.of("https://other.example/token")),
+                            "{\"error\":\"invalid_request\"}");
+                })
+                .build();
+        assertThatThrownBy(() -> client.exchangeToken(
+                        TokenExchangeRequest.builder("subject").build()))
+                .isExactlyInstanceOf(HttpStatusException.class)
+                .satisfies(error ->
+                        assertThat(((HttpStatusException) error).status()).isEqualTo(302));
+        assertThat(calls).containsExactly(SUPPLIED_ENDPOINT);
+    }
 
     @Test
     @DisplayName("a credential and client print an identity source's type without calling its toString")

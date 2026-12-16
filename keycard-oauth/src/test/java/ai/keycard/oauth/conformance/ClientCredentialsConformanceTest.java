@@ -3,6 +3,8 @@ package ai.keycard.oauth.conformance;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ai.keycard.oauth.AuthorizationServerMetadata;
+import ai.keycard.oauth.ClientAuthentication;
 import ai.keycard.oauth.ClientCredentialsClient;
 import ai.keycard.oauth.ClientCredentialsRequest;
 import ai.keycard.oauth.ClientSecret;
@@ -44,6 +46,143 @@ class ClientCredentialsConformanceTest {
             "{\"access_token\":\"at\",\"token_type\":\"Bearer\",\"expires_in\":3600,\"scope\":\"read write\"}";
 
     private final TestClock clock = TestClock.start();
+
+    private static final URI SUPPLIED_ISSUER = URI.create("https://issuer.example");
+    private static final URI SUPPLIED_ENDPOINT = URI.create("https://endpoint.example/custom");
+
+    private static AuthorizationServerMetadata suppliedMetadata(URI endpoint) {
+        return new AuthorizationServerMetadata(
+                SUPPLIED_ISSUER,
+                endpoint,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(),
+                List.of(),
+                List.of(),
+                Map.of());
+    }
+
+    @Test
+    @DisplayName("row 13: supplied metadata bypasses discovery and selects the credential issuer")
+    void suppliedMetadataAuthenticates() {
+        URI withSlash = URI.create(SUPPLIED_ISSUER + "/");
+        for (boolean explicitIssuer : List.of(false, true)) {
+            URI expectedIssuer = explicitIssuer ? withSlash : SUPPLIED_ISSUER;
+            AtomicInteger postCount = new AtomicInteger();
+            var builder =
+                    explicitIssuer ? ClientCredentialsClient.builder(withSlash) : ClientCredentialsClient.builder();
+            builder.metadata(suppliedMetadata(SUPPLIED_ENDPOINT))
+                    .transport(request -> {
+                        postCount.incrementAndGet();
+                        assertThat(request.method()).isEqualTo("POST");
+                        assertThat(request.uri()).isEqualTo(SUPPLIED_ENDPOINT);
+                        return new TransportResponse(200, Map.of(), TOKEN_JSON);
+                    })
+                    .clientAuthenticator((issuer, endpoint) -> {
+                        assertThat(issuer).isEqualTo(expectedIssuer);
+                        assertThat(endpoint).isEqualTo(SUPPLIED_ENDPOINT);
+                        return new ClientAuthentication(Map.of(), Map.of("client_assertion", "assertion"));
+                    })
+                    .build()
+                    .requestToken();
+            assertThat(postCount).hasValue(1);
+        }
+    }
+
+    @Test
+    @DisplayName("row 14: mismatched issuers are configuration errors")
+    void suppliedIssuerMismatch() {
+        assertThatThrownBy(() -> ClientCredentialsClient.builder(URI.create("https://other.example"))
+                        .metadata(suppliedMetadata(SUPPLIED_ENDPOINT))
+                        .build())
+                .isInstanceOf(ConfigurationException.class);
+    }
+
+    @Test
+    @DisplayName("row 15: supplied metadata must have a token endpoint")
+    void suppliedEndpointMissing() {
+        assertThatThrownBy(() -> ClientCredentialsClient.builder()
+                        .metadata(suppliedMetadata(null))
+                        .build())
+                .isInstanceOf(ConfigurationException.class);
+    }
+
+    @Test
+    @DisplayName("row 16: issuer-only clients discover once within the TTL")
+    void issuerOnlyCachesDiscovery() {
+        List<String> calls = new ArrayList<>();
+        var client = ClientCredentialsClient.builder(SUPPLIED_ISSUER)
+                .credential(ClientSecret.of("client", "secret"))
+                .transport(request -> {
+                    calls.add(request.method());
+                    if ("GET".equals(request.method())) {
+                        return new TransportResponse(
+                                200,
+                                Map.of(),
+                                "{\"issuer\":\"" + SUPPLIED_ISSUER + "\",\"token_endpoint\":\"" + SUPPLIED_ENDPOINT
+                                        + "\"}");
+                    }
+                    assertThat(request.uri()).isEqualTo(SUPPLIED_ENDPOINT);
+                    return new TransportResponse(200, Map.of(), TOKEN_JSON);
+                })
+                .build();
+        client.requestToken();
+        client.requestToken();
+        assertThat(calls).containsExactly("GET", "POST", "POST");
+    }
+
+    @Test
+    @DisplayName("row 17: rejects an insecure supplied token endpoint")
+    void suppliedEndpointInsecure() {
+        assertThatThrownBy(() -> ClientCredentialsClient.builder()
+                        .metadata(suppliedMetadata(URI.create("http://endpoint.example/custom")))
+                        .build())
+                .isInstanceOf(ConfigurationException.class);
+    }
+
+    @Test
+    @DisplayName("row 17a: posts to a supplied loopback HTTP endpoint")
+    void suppliedLoopbackEndpoint() {
+        URI endpoint = URI.create("http://127.0.0.1/custom");
+        List<URI> calls = new ArrayList<>();
+        ClientCredentialsClient.builder()
+                .metadata(suppliedMetadata(endpoint))
+                .credential(ClientSecret.of("client", "secret"))
+                .transport(request -> {
+                    calls.add(request.uri());
+                    assertThat(request.method()).isEqualTo("POST");
+                    return new TransportResponse(200, Map.of(), TOKEN_JSON);
+                })
+                .build()
+                .requestToken();
+        assertThat(calls).containsExactly(endpoint);
+    }
+
+    @Test
+    @DisplayName("row 17b: surfaces a token redirect as a typed HTTP error")
+    void suppliedRedirectIsHttpError() {
+        List<URI> calls = new ArrayList<>();
+        var client = ClientCredentialsClient.builder()
+                .metadata(suppliedMetadata(SUPPLIED_ENDPOINT))
+                .credential(ClientSecret.of("client", "secret"))
+                .transport(request -> {
+                    calls.add(request.uri());
+                    return new TransportResponse(
+                            302,
+                            Map.of("Location", List.of("https://other.example/token")),
+                            "{\"error\":\"invalid_request\"}");
+                })
+                .build();
+        assertThatThrownBy(() -> client.requestToken())
+                .isExactlyInstanceOf(HttpStatusException.class)
+                .satisfies(error ->
+                        assertThat(((HttpStatusException) error).status()).isEqualTo(302));
+        assertThat(calls).containsExactly(SUPPLIED_ENDPOINT);
+    }
 
     @Test
     @DisplayName("row 1: a request with a scope sends grant_type=client_credentials and scope")

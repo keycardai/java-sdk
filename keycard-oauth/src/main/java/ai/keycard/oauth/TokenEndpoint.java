@@ -17,6 +17,33 @@ final class TokenEndpoint {
 
     private TokenEndpoint() {}
 
+    static URI selectIssuer(@Nullable URI issuer, @Nullable AuthorizationServerMetadata metadata) {
+        if (issuer == null && metadata == null) {
+            throw new ConfigurationException("provide an issuer or metadata");
+        }
+        URI selected = issuer != null
+                ? issuer
+                : java.util.Objects.requireNonNull(metadata).issuer();
+        if (metadata != null && !sameIssuer(selected, metadata.issuer())) {
+            throw new ConfigurationException("issuer does not match the metadata issuer");
+        }
+        AuthorizationServerDiscovery.metadataUrl(selected);
+        return selected;
+    }
+
+    static boolean sameIssuer(URI left, URI right) {
+        return AuthorizationServerDiscovery.stripTrailingSlash(left.toString())
+                .equals(AuthorizationServerDiscovery.stripTrailingSlash(right.toString()));
+    }
+
+    static URI suppliedEndpoint(AuthorizationServerMetadata metadata) {
+        URI endpoint = metadata.tokenEndpoint();
+        if (endpoint == null) {
+            throw new ConfigurationException("metadata has no token_endpoint");
+        }
+        return RequestUris.requireAuthorizationServerUrl(endpoint, "token_endpoint");
+    }
+
     /**
      * POSTs a form with client authentication merged in, and parses the token response.
      *
@@ -87,6 +114,7 @@ final class TokenEndpoint {
         for (Map.Entry<String, String> header : auth.headers().entrySet()) {
             request = request.withHeader(header.getKey(), header.getValue());
         }
+        transport.requireRedirectsDisabled();
         return transport.send(request);
     }
 
@@ -114,7 +142,8 @@ final class TokenEndpoint {
     }
 
     static HttpStatusException error(TransportResponse response, String what, java.util.Set<String> locallyPermanent) {
-        Map<String, Object> document = parseObjectOrNull(response.body());
+        Map<String, Object> document =
+                response.status() >= 300 && response.status() < 400 ? null : parseObjectOrNull(response.body());
         if (document != null && document.get("error") instanceof String code && !code.isEmpty()) {
             String description = stringOrNull(document.get("error_description"));
             String message = what + " failed with " + code + (description == null ? "" : ": " + description);

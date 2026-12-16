@@ -206,7 +206,7 @@ public final class AuthorizationServerDiscovery {
                 OAuthProtocolException.INVALID_METADATA);
     }
 
-    private static String stripTrailingSlash(String value) {
+    static String stripTrailingSlash(String value) {
         return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
     }
 
