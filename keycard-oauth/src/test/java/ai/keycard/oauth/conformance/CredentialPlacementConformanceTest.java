@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** credential-placement.md (spec-version 3), Unit Tests tables. */
+/** credential-placement.md (spec-version 4), Unit Tests tables. */
 class CredentialPlacementConformanceTest {
 
     /** The secret in refusal rows: long enough not to occur by chance in a message. */
@@ -373,6 +373,7 @@ class CredentialPlacementConformanceTest {
                         "43",
                         List.of(
                                 "{\"token_type\": \"Basic\", \"access_token\": \"" + SECRET + "\"}",
+                                "{\"token_type\": \"Basic\", \"user_id\": \"\", \"access_token\": \"" + SECRET + "\"}",
                                 "{\"token_type\": \"Basic\", \"user_id\": \"id-0123:b\", \"access_token\": \"" + SECRET
                                         + "\"}"),
                         Reason.INVALID_CREDENTIAL,
