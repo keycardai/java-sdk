@@ -1,3 +1,10 @@
+## v0.16.0 (2026-12-16)
+- fix: refuse an empty Basic user_id (SDK-231) (#78)
+
+### BREAKING CHANGE
+
+- fix!: refuse base clients with cookie handlers or authenticators (SDK-223) (#76)
+
 ## v0.15.2 (2026-12-16)
 - fix: strip caller Authorization on redirect hops (SDK-224) (#75)
 - fix: preserve an empty token_type (SDK-225) (#74)
