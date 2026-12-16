@@ -1,3 +1,6 @@
+## v0.16.1 (2026-12-16)
+- fix(oauth,mcp): require HTTPS or loopback for authorization server URLs (#72)
+
 ## v0.16.0 (2026-12-16)
 - fix: refuse an empty Basic user_id (SDK-231) (#78)
 
