@@ -104,10 +104,7 @@ public record TokenPresentation(Map<String, String> headers, Map<String, String>
             requireHeaderValue(BEARER, accessToken, "access_token");
             out.header("Authorization", "Bearer " + accessToken);
         } else if (Ascii.equalsIgnoreCase(type, BASIC)) {
-            String userId = token.userId();
-            if (userId == null) {
-                throw credential(BASIC, "user_id is missing or is not a string");
-            }
+            String userId = requireSecret(BASIC, "user_id", token.userId());
             if (userId.indexOf(':') >= 0) {
                 throw credential(BASIC, "user_id has a colon (RFC 7617 §2)");
             }
@@ -291,7 +288,7 @@ public record TokenPresentation(Map<String, String> headers, Map<String, String>
 
     /**
      * Returns a secret member of the token response, or refuses one that is absent, empty or not a
-     * string. {@code Basic} allows an empty {@code user_id}, so it does not use this check.
+     * string.
      */
     private static String requireSecret(String type, String member, @Nullable String value) {
         if (value == null || value.isEmpty()) {
