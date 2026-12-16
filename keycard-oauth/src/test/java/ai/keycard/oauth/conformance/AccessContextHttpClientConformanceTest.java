@@ -676,6 +676,29 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
+    @DisplayName("row 46d: an unmatched request keeps Authorization only on the first hop")
+    void row46d() throws Exception {
+        ScriptedHttpClient base =
+                redirecting(Map.of("https://other.example/x", "/y", "https://other.example/y", API + "/z"));
+        HttpRequest request = HttpRequest.newBuilder(URI.create("https://other.example/x"))
+                .header("Authorization", "Bearer app")
+                .header("authorization", "Bearer another")
+                .build();
+
+        HttpResponse<String> response = send(client(Map.of(API, HEADER_K), base), request);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(base.requests())
+                .extracting(HttpRequest::uri)
+                .containsExactly(request.uri(), URI.create("https://other.example/y"), URI.create(API + "/z"));
+        assertThat(base.requests().get(0)).isSameAs(request);
+        assertThat(base.requests().get(0).headers().allValues("Authorization"))
+                .containsExactly("Bearer app", "Bearer another");
+        assertThat(base.requests().subList(1, 3))
+                .allSatisfy(hop -> assertThat(hop.headers().map()).doesNotContainKeys("Authorization", "X-API-Key"));
+    }
+
+    @Test
     @DisplayName("allow_redirect gets both URLs without placed query parameters (credential-placement spec-version 3)")
     void allowRedirectUrlsLeaveOutPlacedQuery() throws Exception {
         ScriptedHttpClient base = redirecting(Map.of("/a", "/b?api_key=other&x=1"));

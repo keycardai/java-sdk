@@ -281,9 +281,10 @@ public final class AccessContext {
      * <p>The client follows redirects itself, at most 10 for one request. A hop gets the credential
      * only while every hop stays under the original request's resource. Before it follows a
      * redirect from a request with the credential, it calls {@code allow_redirect}, and fails with
-     * {@code redirect_refused} when that returns {@code false}. A hop without the credential has
-     * every header, query parameter and cookie with a placed field's name removed, and a hop to
-     * another origin has its {@code Authorization} and {@code Cookie} headers removed. Like {@link
+     * {@code redirect_refused} when that returns {@code false}. All redirect hops have their
+     * {@code Authorization} headers removed before any credential is applied. A hop without
+     * the credential has every header, query parameter and cookie with a placed field's name
+     * removed, and a hop to another origin has its {@code Cookie} headers removed. Like {@link
      * HttpClient.Redirect#NORMAL}, it follows a redirect only when the scheme stays the same or
      * becomes {@code https}. Otherwise it returns the redirect response.
      *
