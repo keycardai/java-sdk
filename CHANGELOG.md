@@ -1,3 +1,9 @@
+## v0.17.0 (2026-12-16)
+
+### BREAKING CHANGE
+
+- fix!: reject redirect-following HTTP clients (SDK-260) (#82)
+
 ## v0.16.1 (2026-12-16)
 - fix(oauth,mcp): require HTTPS or loopback for authorization server URLs (#72)
 
