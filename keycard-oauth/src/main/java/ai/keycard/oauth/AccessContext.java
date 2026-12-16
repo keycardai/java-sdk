@@ -327,9 +327,11 @@ public final class AccessContext {
 
         /**
          * The JDK client that sends each hop, for a proxy, an SSL context or mTLS. It must use
-         * {@link HttpClient.Redirect#NEVER}. Its cookie handler and authenticator add their own
-         * headers to each hop. Closing the built client does not close it. Without this setting,
-         * the built client uses one JDK client that every context shares.
+         * {@link HttpClient.Redirect#NEVER} and must not have a cookie handler or authenticator.
+         * A proxy that requires authentication is not supported: the JDK client answers a proxy's
+         * {@code 407} response only through its {@link java.net.Authenticator}, which this client
+         * refuses. Closing the built client does not close it. Without this setting, the built
+         * client uses one JDK client that every context shares.
          *
          * @param baseClient the client to send through
          * @return this builder
@@ -369,7 +371,8 @@ public final class AccessContext {
          * Builds the client.
          *
          * @return the client
-         * @throws ConfigurationException when the base client follows redirects
+         * @throws ConfigurationException when the base client follows redirects or has a cookie
+         *     handler or authenticator
          */
         public HttpClient build() {
             HttpClient base = baseClient != null ? baseClient : DefaultBase.CLIENT;
