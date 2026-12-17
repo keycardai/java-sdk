@@ -1,3 +1,6 @@
+## v0.18.1 (2026-12-17)
+- fix(oauth): preserve status on authorization-server redirects (SDK-260) (#88)
+
 ## v0.18.0 (2026-12-16)
 - feat(oauth): accept pre-discovered metadata in token clients (SDK-266) (#83)
 
