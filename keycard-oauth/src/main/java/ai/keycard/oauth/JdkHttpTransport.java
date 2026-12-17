@@ -50,12 +50,12 @@ final class JdkHttpTransport implements KeycardHttpTransport {
 
     @Override
     public TransportResponse send(TransportRequest request) {
-        return sendWithLimit(request, KeycardHttpTransport.MAX_RESPONSE_BODY_BYTES);
+        return exchange(request, KeycardHttpTransport.MAX_RESPONSE_BODY_BYTES, true, null);
     }
 
     @Override
     public TransportResponse sendUnbounded(TransportRequest request) {
-        return exchange(request, -1, null);
+        return exchange(request, -1, false, null);
     }
 
     @Override
@@ -69,11 +69,14 @@ final class JdkHttpTransport implements KeycardHttpTransport {
         if (maxResponseBodyBytes <= 0) {
             throw new IllegalArgumentException("response limit must be positive");
         }
-        return exchange(request, maxResponseBodyBytes, inspectResponse);
+        return exchange(request, maxResponseBodyBytes, false, inspectResponse);
     }
 
     private TransportResponse exchange(
-            TransportRequest request, int limit, @Nullable Consumer<TransportResponse> inspectResponse) {
+            TransportRequest request,
+            int limit,
+            boolean skipRedirectBody,
+            @Nullable Consumer<TransportResponse> inspectResponse) {
         HttpRequest httpRequest = toHttpRequest(request);
         String host = request.uri().getHost();
         AtomicReference<InputStream> bodyStream = new AtomicReference<>();
@@ -81,8 +84,8 @@ final class JdkHttpTransport implements KeycardHttpTransport {
         // kept and cancelled too on timeout or interrupt.
         CompletableFuture<HttpResponse<InputStream>> sent =
                 client.sendAsync(httpRequest, HttpResponse.BodyHandlers.ofInputStream());
-        CompletableFuture<TransportResponse> exchange =
-                sent.thenApplyAsync(response -> readResponse(response, bodyStream, limit, inspectResponse));
+        CompletableFuture<TransportResponse> exchange = sent.thenApplyAsync(
+                response -> readResponse(response, bodyStream, limit, skipRedirectBody, inspectResponse));
         try {
             return exchange.get(request.timeout().toNanos(), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
@@ -123,19 +126,23 @@ final class JdkHttpTransport implements KeycardHttpTransport {
             HttpResponse<InputStream> response,
             AtomicReference<InputStream> bodyStream,
             int limit,
+            boolean skipRedirectBody,
             @Nullable Consumer<TransportResponse> inspectResponse) {
         int status = response.statusCode();
-        String encoding = response.headers()
-                .firstValue("content-encoding")
-                .map(v -> v.trim().toLowerCase(Locale.ROOT))
-                .orElse("");
         InputStream raw = response.body();
         bodyStream.set(raw);
         try {
+            if (skipRedirectBody && status >= 300 && status < 400) {
+                return new TransportResponse(status, response.headers().map(), "");
+            }
             if (inspectResponse != null) {
                 inspectResponse.accept(
                         new TransportResponse(status, response.headers().map(), ""));
             }
+            String encoding = response.headers()
+                    .firstValue("content-encoding")
+                    .map(v -> v.trim().toLowerCase(Locale.ROOT))
+                    .orElse("");
             try (InputStream decoded = wrapEncoding(raw, encoding)) {
                 byte[] bytes = readBytes(
                         decoded,
