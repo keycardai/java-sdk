@@ -48,7 +48,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** token-exchange.md, Unit Tests table, including the retryability rows. */
 class TokenExchangeConformanceTest {
 
     private static final URI RESOURCE = URI.create("https://api.example.com");
@@ -79,7 +78,7 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 32: supplied metadata bypasses discovery and selects the credential issuer")
+    @DisplayName("supplied metadata bypasses discovery and selects the credential issuer")
     void suppliedMetadataAuthenticates() {
         URI withSlash = URI.create(SUPPLIED_ISSUER + "/");
         for (boolean explicitIssuer : List.of(false, true)) {
@@ -107,7 +106,7 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 33: mismatched issuers are configuration errors")
+    @DisplayName("mismatched issuers are configuration errors")
     void suppliedIssuerMismatch() {
         assertThatThrownBy(() -> TokenExchangeClient.builder(URI.create("https://other.example"))
                         .metadata(suppliedMetadata(SUPPLIED_ENDPOINT))
@@ -116,7 +115,7 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 34: supplied metadata must have a token endpoint")
+    @DisplayName("supplied metadata must have a token endpoint")
     void suppliedEndpointMissing() {
         assertThatThrownBy(() -> TokenExchangeClient.builder()
                         .metadata(suppliedMetadata(null))
@@ -125,7 +124,7 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 35: issuer-only clients discover once within the TTL")
+    @DisplayName("issuer-only clients discover once within the TTL")
     void issuerOnlyCachesDiscovery() {
         List<String> calls = new ArrayList<>();
         var client = TokenExchangeClient.builder(SUPPLIED_ISSUER)
@@ -149,7 +148,7 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 36: rejects an insecure supplied token endpoint")
+    @DisplayName("rejects an insecure supplied token endpoint")
     void suppliedEndpointInsecure() {
         assertThatThrownBy(() -> TokenExchangeClient.builder()
                         .metadata(suppliedMetadata(URI.create("http://endpoint.example/custom")))
@@ -158,7 +157,7 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 36a: posts to a supplied loopback HTTP endpoint")
+    @DisplayName("posts to a supplied loopback HTTP endpoint")
     void suppliedLoopbackEndpoint() {
         URI endpoint = URI.create("http://127.0.0.1/custom");
         List<URI> calls = new ArrayList<>();
@@ -176,7 +175,7 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 36b: surfaces a token redirect as a typed HTTP error")
+    @DisplayName("surfaces a token redirect as a typed HTTP error")
     void suppliedRedirectIsHttpError() {
         List<URI> calls = new ArrayList<>();
         var client = TokenExchangeClient.builder()
@@ -231,8 +230,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 27: requests and responses omit tokens from display and response JSON retains them")
-    void row27() throws Exception {
+    @DisplayName("requests and responses omit tokens from display and response JSON retains them")
+    void requestsAndResponsesOmitTokensFromDisplayAndResponseJSONRetainsThem() throws Exception {
         TokenExchangeRequest request = TokenExchangeRequest.builder("secret-subject")
                 .actorToken("secret-actor", TokenTypes.JWT)
                 .clientAssertion("secret-assertion", TokenTypes.JWT_BEARER_ASSERTION)
@@ -268,8 +267,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 1: a request with only subject_token defaults grant_type and subject_token_type")
-    void row1() {
+    @DisplayName("a request with only subject_token defaults grant_type and subject_token_type")
+    void aRequestWithOnlySubjectTokenDefaultsGrantTypeAndSubjectTokenType() {
         try (StubZone zone = zone()) {
             client(zone).exchangeToken(TokenExchangeRequest.builder("subject").build());
 
@@ -282,8 +281,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: resource, scope and actor_token with actor_token_type are form-encoded")
-    void row2() {
+    @DisplayName("resource, scope and actor_token with actor_token_type are form-encoded")
+    void resourceScopeAndActorTokenWithActorTokenTypeAreFormEncoded() {
         try (StubZone zone = zone()) {
             client(zone)
                     .exchangeToken(TokenExchangeRequest.builder("subject")
@@ -305,8 +304,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: actor_token without actor_token_type is rejected before any request")
-    void row2ActorTypeRequired() {
+    @DisplayName("actor_token without actor_token_type is rejected before any request")
+    void actorTokenWithoutActorTokenTypeIsRejectedBeforeAnyRequest() {
         assertThatThrownBy(() -> new TokenExchangeRequest(
                         TokenTypes.TOKEN_EXCHANGE_GRANT,
                         "s",
@@ -324,8 +323,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: a shared-secret credential sends an HTTP Basic Authorization header")
-    void row3() {
+    @DisplayName("a shared-secret credential sends an HTTP Basic Authorization header")
+    void aSharedSecretCredentialSendsAnHTTPBasicAuthorizationHeader() {
         try (StubZone zone = zone()) {
             client(zone).exchangeToken("subject", RESOURCE);
 
@@ -338,8 +337,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: a request carrying client_assertion, with no secret configured, has no Basic header")
-    void row4() {
+    @DisplayName("a request carrying client_assertion, with no secret configured, has no Basic header")
+    void aRequestCarryingClientAssertionWithNoSecretConfiguredHasNoBasicHeader() {
         try (StubZone zone = zone()) {
             TokenExchangeClient.builder(zone.issuer())
                     .build()
@@ -357,8 +356,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 4 and 4a: a prepared client_assertion, its type and client_id go in the body, no Basic")
-    void row4PreparedByCredential() {
+    @DisplayName("a prepared client_assertion, its type and client_id go in the body, no Basic")
+    void aPreparedClientAssertionItsTypeAndClientIdGoInTheBodyNoBasic() {
         try (StubZone zone = zone()) {
             TokenExchangeClient.builder(zone.issuer())
                     .credential(WorkloadIdentity.builder(() -> "svid.jwt")
@@ -379,8 +378,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4b: direct exchange prepares only authentication and preserves caller fields")
-    void row4b() {
+    @DisplayName("direct exchange prepares only authentication and preserves caller fields")
+    void directExchangePreparesOnlyAuthenticationAndPreservesCallerFields() {
         try (StubZone zone = zone()) {
             TokenExchangeClient.builder(zone.issuer())
                     .credential(context -> {
@@ -416,8 +415,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4c: a caller assertion bypasses credential preparation")
-    void row4c() {
+    @DisplayName("a caller assertion bypasses credential preparation")
+    void aCallerAssertionBypassesCredentialPreparation() {
         try (StubZone zone = zone()) {
             TokenExchangeClient.builder(zone.issuer())
                     .credential(context -> {
@@ -440,8 +439,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4d: a failed identity source aborts before the token POST")
-    void row4d() {
+    @DisplayName("a failed identity source aborts before the token POST")
+    void aFailedIdentitySourceAbortsBeforeTheTokenPOST() {
         try (StubZone zone = zone()) {
             IllegalStateException failure = new IllegalStateException("source unavailable");
             TokenExchangeClient client = TokenExchangeClient.builder(zone.issuer())
@@ -459,8 +458,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4e: the prepared client ID replaces the caller's, or is omitted for v1")
-    void row4e() {
+    @DisplayName("the prepared client ID replaces the caller's, or is omitted for v1")
+    void thePreparedClientIDReplacesTheCallerSOrIsOmittedForV1() {
         try (StubZone zone = zone()) {
             TokenExchangeRequest request = TokenExchangeRequest.builder("subject")
                     .clientId("caller-client")
@@ -483,8 +482,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4f: a request client_id with Basic is rejected before discovery or actor lookup")
-    void row4f() {
+    @DisplayName("a request client_id with Basic is rejected before discovery or actor lookup")
+    void aRequestClientIdWithBasicIsRejectedBeforeDiscoveryOrActorLookup() {
         try (StubZone zone = zone()) {
             AtomicInteger actorCalls = new AtomicInteger();
             TokenExchangeClient client = TokenExchangeClient.builder(zone.issuer())
@@ -511,8 +510,8 @@ class TokenExchangeConformanceTest {
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = "request-id")
-    @DisplayName("row 4g: an explicit assertion suppresses Basic with or without a request client_id")
-    void row4g(String clientId) {
+    @DisplayName("an explicit assertion suppresses Basic with or without a request client_id")
+    void anExplicitAssertionSuppressesBasicWithOrWithoutARequestClientId(String clientId) {
         try (StubZone zone = zone()) {
             client(zone)
                     .exchangeToken(TokenExchangeRequest.builder("subject")
@@ -564,8 +563,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: a 2xx response parses access_token, token_type, expires_in, scope, issued_token_type")
-    void row5() {
+    @DisplayName("a 2xx response parses access_token, token_type, expires_in, scope, issued_token_type")
+    void aXxResponseParsesAccessTokenTokenTypeExpiresInScopeIssuedTokenType() {
         try (StubZone zone = zone()) {
             TokenResponse token = client(zone).exchangeToken("subject", RESOURCE);
 
@@ -578,8 +577,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: an OAuth error response is a typed error carrying error and error_description")
-    void row6() {
+    @DisplayName("an OAuth error response is a typed error carrying error and error_description")
+    void anOAuthErrorResponseIsATypedErrorCarryingErrorAndErrorDescription() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             for (String code : List.of("invalid_grant", "invalid_target", "invalid_scope", "unauthorized_client")) {
                 zone.respond(
@@ -599,16 +598,16 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6a: preserves the denial reason separately from the description")
-    void row6a() {
+    @DisplayName("preserves the denial reason separately from the description")
+    void preservesTheDenialReasonSeparatelyFromTheDescription() {
         assertDenialReason(
                 "{\"error\":\"access_denied\",\"error_description\":\"Denied\",\"reason\":\"custom_denial\"}",
                 "custom_denial");
     }
 
     @Test
-    @DisplayName("row 6b: leaves an omitted reason null without changing retryability")
-    void row6b() {
+    @DisplayName("leaves an omitted reason null without changing retryability")
+    void leavesAnOmittedReasonNullWithoutChangingRetryability() {
         assertDenialReason("{\"error\":\"access_denied\",\"error_description\":\"Denied\"}", null);
     }
 
@@ -627,8 +626,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 7: a response missing access_token is an error")
-    void row7() {
+    @DisplayName("a response missing access_token is an error")
+    void aResponseMissingAccessTokenIsAnError() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("POST", StubZone.TOKEN_PATH, 200, "{\"token_type\":\"Bearer\"}");
 
@@ -640,8 +639,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8: a discovery network error paces the next discovery request")
-    void row8() {
+    @DisplayName("a discovery network error paces the next discovery request")
+    void aDiscoveryNetworkErrorPacesTheNextDiscoveryRequest() {
         AtomicInteger discoveries = new AtomicInteger();
         KeycardHttpTransport transport = request -> {
             if (request.uri().getPath().startsWith("/.well-known")) {
@@ -663,8 +662,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 9: discovery 404 is a typed error; a call after negative_ttl discovers again")
-    void row9() {
+    @DisplayName("discovery 404 is a typed error; a call after negative_ttl discovers again")
+    void discoveryIsATypedErrorACallAfterNegativeTtlDiscoversAgain() {
         try (StubZone zone = StubZone.start()) {
             zone.respond("GET", StubZone.DISCOVERY_PATH, 404, "{}");
             TokenExchangeClient client = client(zone);
@@ -681,8 +680,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 10: a call cancelled during discovery doesn't stop the next one")
-    void row10() throws Exception {
+    @DisplayName("a call cancelled during discovery doesn't stop the next one")
+    void aCallCancelledDuringDiscoveryDoesnTStopTheNextOne() throws Exception {
         AtomicInteger discoveries = new AtomicInteger();
         CountDownLatch entered = new CountDownLatch(1);
         KeycardHttpTransport transport = request -> {
@@ -720,8 +719,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 11: concurrent cold-cache calls make a single discovery request")
-    void row11() throws Exception {
+    @DisplayName("concurrent cold-cache calls make a single discovery request")
+    void concurrentColdCacheCallsMakeASingleDiscoveryRequest() throws Exception {
         AtomicInteger discoveries = new AtomicInteger();
         CountDownLatch release = new CountDownLatch(1);
         KeycardHttpTransport transport = request -> {
@@ -757,8 +756,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12: a call after discovery_ttl discovers again")
-    void row12() {
+    @DisplayName("a call after discovery_ttl discovers again")
+    void aCallAfterDiscoveryTtlDiscoversAgain() {
         try (StubZone zone = zone()) {
             TokenExchangeClient client = client(zone);
 
@@ -773,8 +772,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 13: metadata without token_endpoint is a typed error, remembered for at most negative_ttl")
-    void row13() {
+    @DisplayName("metadata without token_endpoint is a typed error, remembered for at most negative_ttl")
+    void metadataWithoutTokenEndpointIsATypedErrorRememberedForAtMostNegativeTtl() {
         try (StubZone zone = StubZone.start()) {
             zone.respond("GET", StubZone.DISCOVERY_PATH, 200, "{\"issuer\":\"" + zone.issuer() + "\"}");
             TokenExchangeClient client = client(zone);
@@ -793,8 +792,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 14 to 18: exchange-path errors carry retryable from their code or status")
-    void rows14To18() {
+    @DisplayName("exchange-path errors carry retryable from their code or status")
+    void exchangePathErrorsCarryRetryableFromTheirCodeOrStatus() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             for (String code : OAuthErrorCodes.PERMANENT) {
                 zone.respond("POST", StubZone.TOKEN_PATH, 400, "{\"error\":\"" + code + "\"}");
@@ -815,8 +814,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 19 and 20: a connection failure through the real transport is a retryable network error")
-    void rows19And20() throws Exception {
+    @DisplayName("a connection failure through the real transport is a retryable network error")
+    void aConnectionFailureThroughTheRealTransportIsARetryableNetworkError() throws Exception {
         URI closed = AuthorizationServerDiscoveryConformanceTest.closedPort();
         TokenExchangeClient client = TokenExchangeClient.builder(closed)
                 .credential(ClientSecret.of("gw", "gw-secret"))
@@ -828,8 +827,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 21: configuration errors are not retryable, and nothing is sent")
-    void row21() {
+    @DisplayName("configuration errors are not retryable, and nothing is sent")
+    void configurationErrorsAreNotRetryableAndNothingIsSent() {
         try (StubZone zone = zone()) {
             TokenExchangeClient noCredential =
                     TokenExchangeClient.builder(zone.issuer()).build();
@@ -846,8 +845,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 28: a Keycard-API-Key response keeps token_type and method as received")
-    void row28() {
+    @DisplayName("a Keycard-API-Key response keeps token_type and method as received")
+    void aKeycardAPIKeyResponseKeepsTokenTypeAndMethodAsReceived() {
         TokenResponse token = exchange("{\"access_token\":\"k\",\"token_type\":\"Keycard-API-Key\","
                 + "\"method\":{\"in\":\"header\",\"name\":\"X-API-Key\"}}");
 
@@ -856,8 +855,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 29: a Keycard-Password response keeps token_type, username and method as received")
-    void row29() {
+    @DisplayName("a Keycard-Password response keeps token_type, username and method as received")
+    void aKeycardPasswordResponseKeepsTokenTypeUsernameAndMethodAsReceived() {
         TokenResponse token = exchange("{\"access_token\":\"pw\",\"token_type\":\"Keycard-Password\","
                 + "\"username\":\"client-id\",\"method\":{\"username\":{\"in\":\"header\",\"name\":\"X-User\"},"
                 + "\"password\":{\"in\":\"query\",\"name\":\"secret\"}}}");
@@ -872,8 +871,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 30: a Basic response keeps token_type and user_id")
-    void row30() {
+    @DisplayName("a Basic response keeps token_type and user_id")
+    void aBasicResponseKeepsTokenTypeAndUserId() {
         TokenResponse token = exchange("{\"access_token\":\"pw\",\"token_type\":\"Basic\",\"user_id\":\"svc-user\"}");
 
         assertThat(token.tokenType()).isEqualTo("Basic");
@@ -882,16 +881,16 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 31: an unknown token_type is kept and does not fail the exchange")
-    void row31() {
+    @DisplayName("an unknown token_type is kept and does not fail the exchange")
+    void anUnknownTokenTypeIsKeptAndDoesNotFailTheExchange() {
         TokenResponse token = exchange("{\"access_token\":\"t\",\"token_type\":\"MAC\"}");
 
         assertThat(token.tokenType()).isEqualTo("MAC");
     }
 
     @Test
-    @DisplayName("row 31a: a token_type that is not a string fails the exchange")
-    void row31a() {
+    @DisplayName("a token_type that is not a string fails the exchange")
+    void aTokenTypeThatIsNotAStringFailsTheExchange() {
         assertThatThrownBy(() -> exchange("{\"access_token\":\"t\",\"token_type\":7}"))
                 .isInstanceOfSatisfying(
                         OAuthProtocolException.class,
@@ -907,8 +906,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("row 31c: an empty token_type is kept and placement sends it as Bearer")
-    void row31c() {
+    @DisplayName("an empty token_type is kept and placement sends it as Bearer")
+    void anEmptyTokenTypeIsKeptAndPlacementSendsItAsBearer() {
         TokenResponse token = exchange("{\"access_token\":\"t\",\"token_type\":\"\"}");
 
         assertThat(token.tokenType()).isEmpty();

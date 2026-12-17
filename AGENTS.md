@@ -59,10 +59,10 @@ From `.cz.toml` and `docs/releasing.md`:
 
 - Fill in the Docs impact line from `.github/pull_request_template.md`: `none` only when nothing an SDK user can see changed, otherwise a keycardai/docs PR or a Linear issue for the docs work. PRs opened through the API or `gh pr create --body` don't get the template, so copy the section into the body.
 
-## Spec first
+## Public requirements
 
-- Behavior shared across the Keycard SDKs is defined in `keycardai/keycard-sdk-spec`. A contract change starts as a spec PR there, then is implemented here against that spec's Unit Tests rows.
-- Conformance tests are named for the spec row they implement (`@DisplayName("row 4: ...")`), so a reviewer can diff a suite against its spec table. Keep that naming; extra Java-specific tests carry no row number.
+- Describe the required behavior inline in comments, tests, docs, and PR descriptions. Do not reference non-public documents.
+- Name conformance tests and their display names for the behavior they verify, not for a row number.
 
 ## Testing rule
 

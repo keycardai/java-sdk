@@ -24,14 +24,13 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** authorization-server-discovery.md (spec-version 7), Unit Tests table and Errors table. */
 class AuthorizationServerDiscoveryConformanceTest {
 
     private final AuthorizationServerDiscovery discovery = AuthorizationServerDiscovery.create();
 
     @Test
-    @DisplayName("row 11: cache-backed discovery paces later fetches, while standalone discovery does not")
-    void row11() {
+    @DisplayName("cache-backed discovery paces later fetches, while standalone discovery does not")
+    void cacheBackedDiscoveryPacesLaterFetchesWhileStandaloneDiscoveryDoesNot() {
         try (StubZone zone = StubZone.start()) {
             TestClock clock = TestClock.start();
             AuthorizationServerMetadataCache cache = AuthorizationServerMetadataCache.builder()
@@ -53,8 +52,8 @@ class AuthorizationServerDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 1: valid issuer, well-formed document returns metadata with endpoints populated")
-    void row1() {
+    @DisplayName("valid issuer, well-formed document returns metadata with endpoints populated")
+    void validIssuerWellFormedDocumentReturnsMetadataWithEndpointsPopulated() {
         try (StubZone zone = StubZone.start()) {
             serve(zone, document(zone));
 
@@ -78,8 +77,8 @@ class AuthorizationServerDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: response issuer matches the request, ignoring a trailing slash")
-    void row2() {
+    @DisplayName("response issuer matches the request, ignoring a trailing slash")
+    void responseIssuerMatchesTheRequestIgnoringATrailingSlash() {
         try (StubZone zone = StubZone.start()) {
             Map<String, Object> doc = document(zone);
             doc.put("issuer", zone.issuer() + "/");
@@ -91,8 +90,8 @@ class AuthorizationServerDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: response issuer does not match the request raises issuer_mismatch")
-    void row3() {
+    @DisplayName("response issuer does not match the request raises issuer_mismatch")
+    void responseIssuerDoesNotMatchTheRequestRaisesIssuerMismatch() {
         try (StubZone zone = StubZone.start()) {
             Map<String, Object> doc = document(zone);
             doc.put("issuer", "https://other.keycard.cloud");
@@ -107,8 +106,8 @@ class AuthorizationServerDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: non-2xx response raises an HTTP error")
-    void row4() {
+    @DisplayName("non-2xx response raises an HTTP error")
+    void nonXxResponseRaisesAnHTTPError() {
         try (StubZone zone = StubZone.start()) {
             zone.respond("GET", StubZone.DISCOVERY_PATH, 404, "{\"error\":\"not_found\"}");
 
@@ -121,8 +120,8 @@ class AuthorizationServerDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: malformed JSON or a missing issuer raises a typed protocol error")
-    void row5() {
+    @DisplayName("malformed JSON or a missing issuer raises a typed protocol error")
+    void malformedJSONOrAMissingIssuerRaisesATypedProtocolError() {
         try (StubZone zone = StubZone.start()) {
             for (String body : List.of("not json", "[]", "{\"token_endpoint\":\"https://x/t\"}", "{\"issuer\":7}")) {
                 zone.respond("GET", StubZone.DISCOVERY_PATH, 200, body);
@@ -137,8 +136,8 @@ class AuthorizationServerDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: a mistyped standard field raises a typed protocol error")
-    void row5MistypedField() {
+    @DisplayName("a mistyped standard field raises a typed protocol error")
+    void aMistypedStandardFieldRaisesATypedProtocolError() {
         try (StubZone zone = StubZone.start()) {
             for (Map.Entry<String, Object> field : Map.<String, Object>of(
                             "token_endpoint",
@@ -170,8 +169,8 @@ class AuthorizationServerDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: unknown fields are preserved")
-    void row6() {
+    @DisplayName("unknown fields are preserved")
+    void unknownFieldsArePreserved() {
         try (StubZone zone = StubZone.start()) {
             Map<String, Object> doc = document(zone);
             doc.put("x_keycard_extension", Map.of("nested", true));
@@ -185,8 +184,8 @@ class AuthorizationServerDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 7 and 9: userinfo, end_session and device_authorization endpoints are typed")
-    void rows7And9() {
+    @DisplayName("userinfo, end_session and device_authorization endpoints are typed")
+    void userinfoEndSessionAndDeviceAuthorizationEndpointsAreTyped() {
         try (StubZone zone = StubZone.start()) {
             Map<String, Object> doc = document(zone);
             doc.put("userinfo_endpoint", zone.url("/oauth/userinfo").toString());
@@ -203,8 +202,8 @@ class AuthorizationServerDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 8 and 10: omitted optional endpoints are absent, with no error")
-    void rows8And10() {
+    @DisplayName("omitted optional endpoints are absent, with no error")
+    void omittedOptionalEndpointsAreAbsentWithNoError() {
         try (StubZone zone = StubZone.start()) {
             serve(zone, Map.of("issuer", zone.issuer().toString()));
 
@@ -219,8 +218,8 @@ class AuthorizationServerDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12: revocation endpoint and authentication methods are typed")
-    void row12() {
+    @DisplayName("revocation endpoint and authentication methods are typed")
+    void revocationEndpointAndAuthenticationMethodsAreTyped() {
         try (StubZone zone = StubZone.start()) {
             URI endpoint = zone.url("/oauth/2/revoke");
             List<String> methods = List.of("client_secret_basic", "client_secret_post", "private_key_jwt", "none");
@@ -240,8 +239,8 @@ class AuthorizationServerDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 13: omitted revocation fields are absent without error")
-    void row13() {
+    @DisplayName("omitted revocation fields are absent without error")
+    void omittedRevocationFieldsAreAbsentWithoutError() {
         try (StubZone zone = StubZone.start()) {
             serve(zone, document(zone));
 
@@ -253,8 +252,8 @@ class AuthorizationServerDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 14: introspection endpoint and authentication methods are typed")
-    void row14() {
+    @DisplayName("introspection endpoint and authentication methods are typed")
+    void introspectionEndpointAndAuthenticationMethodsAreTyped() {
         try (StubZone zone = StubZone.start()) {
             URI endpoint = zone.url("/oauth/2/introspect");
             List<String> methods = List.of("client_secret_basic", "client_secret_post", "private_key_jwt");
@@ -278,8 +277,8 @@ class AuthorizationServerDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 15: omitted introspection fields are absent without error")
-    void row15() {
+    @DisplayName("omitted introspection fields are absent without error")
+    void omittedIntrospectionFieldsAreAbsentWithoutError() {
         try (StubZone zone = StubZone.start()) {
             serve(zone, document(zone));
 

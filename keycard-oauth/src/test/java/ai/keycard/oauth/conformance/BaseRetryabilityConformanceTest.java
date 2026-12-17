@@ -17,7 +17,6 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** base.md (spec-version 5), Retryability. */
 class BaseRetryabilityConformanceTest {
 
     @Test

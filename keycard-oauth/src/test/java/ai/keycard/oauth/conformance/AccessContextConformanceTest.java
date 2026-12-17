@@ -14,7 +14,6 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** access-context.md, Unit Tests table. */
 class AccessContextConformanceTest {
 
     private static final String LEDGER = "https://ledger.example";
@@ -24,14 +23,14 @@ class AccessContextConformanceTest {
             new OAuthErrorException("exchange failed", 400, "{}", "invalid_target", null, null);
 
     @Test
-    @DisplayName("row 1: access returns the token for a successful resource")
-    void row1() {
+    @DisplayName("access returns the token for a successful resource")
+    void accessReturnsTheTokenForASuccessfulResource() {
         assertThat(new AccessContext(Map.of(LEDGER, TOKEN)).access(LEDGER)).isSameAs(TOKEN);
     }
 
     @Test
-    @DisplayName("row 2: access for a failed resource throws resource_error")
-    void row2() {
+    @DisplayName("access for a failed resource throws resource_error")
+    void accessForAFailedResourceThrowsResourceError() {
         AccessContext context = new AccessContext();
         context.setResourceError(LEDGER, FAILURE);
 
@@ -43,8 +42,8 @@ class AccessContextConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: access for an ungranted resource throws missing_token, listing what was granted")
-    void row3() {
+    @DisplayName("access for an ungranted resource throws missing_token, listing what was granted")
+    void accessForAnUngrantedResourceThrowsMissingTokenListingWhatWasGranted() {
         AccessContext context = new AccessContext(Map.of(CRM, TOKEN));
 
         assertThatThrownBy(() -> context.access(LEDGER)).isInstanceOfSatisfying(ResourceAccessException.class, e -> {
@@ -54,8 +53,8 @@ class AccessContextConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: access with a global error throws global_error")
-    void row4() {
+    @DisplayName("access with a global error throws global_error")
+    void accessWithAGlobalErrorThrowsGlobalError() {
         AccessContext context = new AccessContext(Map.of(LEDGER, TOKEN));
         context.setError(FAILURE);
 
@@ -66,8 +65,8 @@ class AccessContextConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 5 and 6: resourceError returns the recorded error, empty for a success")
-    void rows5And6() {
+    @DisplayName("resourceError returns the recorded error, empty for a success")
+    void resourceerrorReturnsTheRecordedErrorEmptyForASuccess() {
         AccessContext context = new AccessContext(Map.of(CRM, TOKEN));
         context.setResourceError(LEDGER, FAILURE);
 
@@ -77,8 +76,8 @@ class AccessContextConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5a: resourceError preserves the authorization-server reason")
-    void row5a() {
+    @DisplayName("resourceError preserves the authorization-server reason")
+    void resourceerrorPreservesTheAuthorizationServerReason() {
         AccessContext context = new AccessContext();
         var denial =
                 new OAuthErrorException("exchange failed", 400, "{}", "access_denied", "Denied", null, "policy_denied");
@@ -91,8 +90,8 @@ class AccessContextConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 7 to 10: hasErrors and hasError")
-    void rows7To10() {
+    @DisplayName("hasErrors and hasError")
+    void haserrorsAndHasError() {
         AccessContext ok = new AccessContext(Map.of(LEDGER, TOKEN));
         assertThat(ok.hasErrors()).isFalse();
 
@@ -109,8 +108,8 @@ class AccessContextConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 11 to 13: status is success, partial_error or error")
-    void rows11To13() {
+    @DisplayName("status is success, partial_error or error")
+    void statusIsSuccessPartialErrorOrError() {
         AccessContext context = new AccessContext(Map.of(LEDGER, TOKEN));
         assertThat(context.status()).isEqualTo(AccessContext.Status.SUCCESS);
 
@@ -122,8 +121,8 @@ class AccessContextConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 14 and 15: successful and failed resources are listed separately")
-    void rows14And15() {
+    @DisplayName("successful and failed resources are listed separately")
+    void successfulAndFailedResourcesAreListedSeparately() {
         AccessContext context = new AccessContext();
         context.setBulkTokens(Map.of(LEDGER, TOKEN));
         context.setResourceError(CRM, FAILURE);
@@ -133,8 +132,8 @@ class AccessContextConformanceTest {
     }
 
     @Test
-    @DisplayName("row 16: setToken and setResourceError on one resource replace each other")
-    void row16() {
+    @DisplayName("setToken and setResourceError on one resource replace each other")
+    void settokenAndSetResourceErrorOnOneResourceReplaceEachOther() {
         AccessContext context = new AccessContext();
         context.setToken(LEDGER, TOKEN);
         context.setResourceError(LEDGER, FAILURE);

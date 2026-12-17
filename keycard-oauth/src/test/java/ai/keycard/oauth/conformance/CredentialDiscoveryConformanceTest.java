@@ -23,15 +23,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** credential-discovery.md (spec-version 3), Unit Tests table, rows 1 to 24. */
 class CredentialDiscoveryConformanceTest {
 
     @TempDir
     Path dir;
 
     @Test
-    @DisplayName("row 1: client id and secret build a ClientSecret")
-    void row1() {
+    @DisplayName("client id and secret build a ClientSecret")
+    void clientIdAndSecretBuildAClientSecret() {
         Credential credential = discover(env("KEYCARD_CLIENT_ID", "cid", "KEYCARD_CLIENT_SECRET", "sec"));
         assertThat(credential)
                 .isInstanceOfSatisfying(
@@ -40,8 +39,8 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: each token-file variable alone builds a WorkloadIdentity without a client id")
-    void row2() throws Exception {
+    @DisplayName("each token-file variable alone builds a WorkloadIdentity without a client id")
+    void eachTokenFileVariableAloneBuildsAWorkloadIdentityWithoutAClientId() throws Exception {
         for (String variable : FileTokenSource.DISCOVERY_VARIABLES) {
             Credential credential = discover(env(variable, tokenFile("t").toString()));
             assertThat(credential)
@@ -53,20 +52,20 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: an empty environment is absent")
-    void row3() {
+    @DisplayName("an empty environment is absent")
+    void anEmptyEnvironmentIsAbsent() {
         assertReason(env(), Reason.ABSENT);
     }
 
     @Test
-    @DisplayName("row 4: a secret without an id is incomplete")
-    void row4() {
+    @DisplayName("a secret without an id is incomplete")
+    void aSecretWithoutAnIdIsIncomplete() {
         assertReason(env("KEYCARD_CLIENT_SECRET", "sec"), Reason.INCOMPLETE);
     }
 
     @Test
-    @DisplayName("row 5: a client secret and a token file are ambiguous, naming both")
-    void row5() throws Exception {
+    @DisplayName("a client secret and a token file are ambiguous, naming both")
+    void aClientSecretAndATokenFileAreAmbiguousNamingBoth() throws Exception {
         CredentialDiscoveryException e = assertReason(
                 env(
                         "KEYCARD_CLIENT_ID",
@@ -81,8 +80,8 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: the selector picks among all three, and the legacy alias builds workload identity")
-    void row6() throws Exception {
+    @DisplayName("the selector picks among all three, and the legacy alias builds workload identity")
+    void theSelectorPicksAmongAllThreeAndTheLegacyAliasBuildsWorkloadIdentity() throws Exception {
         Map<String, String> all = env(
                 "KEYCARD_CLIENT_ID",
                 "cid",
@@ -99,8 +98,8 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 7: an unknown selector is unknown_type, listing the canonical values")
-    void row7() {
+    @DisplayName("an unknown selector is unknown_type, listing the canonical values")
+    void anUnknownSelectorIsUnknownTypeListingTheCanonicalValues() {
         CredentialDiscoveryException e =
                 assertReason(env("KEYCARD_APPLICATION_CREDENTIAL_TYPE", "magic"), Reason.UNKNOWN_TYPE);
         assertThat(e.getMessage())
@@ -110,8 +109,8 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8: the unknown-type check runs before any other")
-    void row8() {
+    @DisplayName("the unknown-type check runs before any other")
+    void theUnknownTypeCheckRunsBeforeAnyOther() {
         assertReason(
                 env(
                         "KEYCARD_APPLICATION_CREDENTIAL_TYPE",
@@ -124,22 +123,22 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 9: selecting client_secret without the secret is not satisfiable")
-    void row9() {
+    @DisplayName("selecting client_secret without the secret is not satisfiable")
+    void selectingClientSecretWithoutTheSecretIsNotSatisfiable() {
         assertReason(
                 env("KEYCARD_APPLICATION_CREDENTIAL_TYPE", "client_secret", "KEYCARD_CLIENT_ID", "cid"),
                 Reason.NOT_SATISFIABLE);
     }
 
     @Test
-    @DisplayName("row 10: selecting workload_identity without a token file is not satisfiable")
-    void row10() {
+    @DisplayName("selecting workload_identity without a token file is not satisfiable")
+    void selectingWorkloadIdentityWithoutATokenFileIsNotSatisfiable() {
         assertReason(env("KEYCARD_APPLICATION_CREDENTIAL_TYPE", "workload_identity"), Reason.NOT_SATISFIABLE);
     }
 
     @Test
-    @DisplayName("row 11: a token file plus a client id alone attaches the id to the workload identity")
-    void row11() throws Exception {
+    @DisplayName("a token file plus a client id alone attaches the id to the workload identity")
+    void aTokenFilePlusAClientIdAloneAttachesTheIdToTheWorkloadIdentity() throws Exception {
         Credential credential =
                 discover(env("AZURE_FEDERATED_TOKEN_FILE", tokenFile("t").toString(), "KEYCARD_CLIENT_ID", "cid"));
         assertThat(credential)
@@ -148,14 +147,14 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12: a client id alone is absent")
-    void row12() {
+    @DisplayName("a client id alone is absent")
+    void aClientIdAloneIsAbsent() {
         assertReason(env("KEYCARD_CLIENT_ID", "cid"), Reason.ABSENT);
     }
 
     @Test
-    @DisplayName("row 13: with several token files, the first in discovery order wins")
-    void row13() throws Exception {
+    @DisplayName("with several token files, the first in discovery order wins")
+    void withSeveralTokenFilesTheFirstInDiscoveryOrderWins() throws Exception {
         Path keycard = tokenFile("keycard");
         Path aws = tokenFile("aws");
         Files.writeString(keycard, "keycard.payload.signature");
@@ -174,8 +173,8 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 14: a missing token file is the workload-identity configuration error")
-    void row14() {
+    @DisplayName("a missing token file is the workload-identity configuration error")
+    void aMissingTokenFileIsTheWorkloadIdentityConfigurationError() {
         assertThatThrownBy(() -> discover(
                         env("AWS_WEB_IDENTITY_TOKEN_FILE", dir.resolve("nope").toString())))
                 .isInstanceOf(WorkloadIdentityConfigurationException.class)
@@ -183,14 +182,14 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 15: discovery reads the mapping it's given, not the process environment")
-    void row15() {
+    @DisplayName("discovery reads the mapping it's given, not the process environment")
+    void discoveryReadsTheMappingItSGivenNotTheProcessEnvironment() {
         assertReason(Map.of(), Reason.ABSENT);
     }
 
     @Test
-    @DisplayName("row 16: the storage directory builds a WebIdentity named after the server")
-    void row16() throws Exception {
+    @DisplayName("the storage directory builds a WebIdentity named after the server")
+    void theStorageDirectoryBuildsAWebIdentityNamedAfterTheServer() throws Exception {
         Credential credential = CredentialDiscovery.discover(
                 env("KEYCARD_WEB_IDENTITY_KEY_STORAGE_DIR", dir.toString()), "Payments API");
         assertThat(credential).isInstanceOfSatisfying(WebIdentity.class, w -> {
@@ -201,15 +200,15 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 17: the server name is optional")
-    void row17() {
+    @DisplayName("the server name is optional")
+    void theServerNameIsOptional() {
         assertThat(discover(env("KEYCARD_WEB_IDENTITY_KEY_STORAGE_DIR", dir.toString())))
                 .isInstanceOf(WebIdentity.class);
     }
 
     @Test
-    @DisplayName("row 18: a client secret and a storage directory are ambiguous")
-    void row18() {
+    @DisplayName("a client secret and a storage directory are ambiguous")
+    void aClientSecretAndAStorageDirectoryAreAmbiguous() {
         CredentialDiscoveryException e = assertReason(
                 env(
                         "KEYCARD_CLIENT_ID",
@@ -223,8 +222,8 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 19: a token file and a storage directory are ambiguous")
-    void row19() throws Exception {
+    @DisplayName("a token file and a storage directory are ambiguous")
+    void aTokenFileAndAStorageDirectoryAreAmbiguous() throws Exception {
         CredentialDiscoveryException e = assertReason(
                 env(
                         "AWS_WEB_IDENTITY_TOKEN_FILE",
@@ -236,8 +235,8 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 20: selecting web_identity without a directory uses the default storage")
-    void row20() {
+    @DisplayName("selecting web_identity without a directory uses the default storage")
+    void selectingWebIdentityWithoutADirectoryUsesTheDefaultStorage() {
         Credential credential = discover(env("KEYCARD_APPLICATION_CREDENTIAL_TYPE", "web_identity"));
         assertThat(credential)
                 .isInstanceOfSatisfying(
@@ -253,8 +252,8 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 21: a mapping holding only the storage directory builds a WebIdentity over it")
-    void row21() {
+    @DisplayName("a mapping holding only the storage directory builds a WebIdentity over it")
+    void aMappingHoldingOnlyTheStorageDirectoryBuildsAWebIdentityOverIt() {
         Credential credential = discover(env("KEYCARD_WEB_IDENTITY_KEY_STORAGE_DIR", dir.toString()));
         assertThat(credential).isInstanceOfSatisfying(WebIdentity.class, identity -> {
             identity.publicJwks();
@@ -264,16 +263,16 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 22: an empty mapping is absent")
-    void row22() {
+    @DisplayName("an empty mapping is absent")
+    void anEmptyMappingIsAbsent() {
         CredentialDiscoveryException e = assertReason(new HashMap<>(), Reason.ABSENT);
         assertThat(e.resolvable()).isEmpty();
         assertThat(e.retryable()).isFalse();
     }
 
     @Test
-    @DisplayName("row 23: inferred and explicitly selected WebIdentity credentials carry the client id")
-    void row23() {
+    @DisplayName("inferred and explicitly selected WebIdentity credentials carry the client id")
+    void inferredAndExplicitlySelectedWebIdentityCredentialsCarryTheClientId() {
         for (Map<String, String> environment : webIdentityEnvironments(env("KEYCARD_CLIENT_ID", "cid"))) {
             assertThat(discover(environment))
                     .isInstanceOfSatisfying(
@@ -283,8 +282,8 @@ class CredentialDiscoveryConformanceTest {
     }
 
     @Test
-    @DisplayName("row 24: inferred and explicitly selected WebIdentity credentials accept an unset or empty client id")
-    void row24() {
+    @DisplayName("inferred and explicitly selected WebIdentity credentials accept an unset or empty client id")
+    void inferredAndExplicitlySelectedWebIdentityCredentialsAcceptAnUnsetOrEmptyClientId() {
         for (Map<String, String> clientEnv : List.of(env(), env("KEYCARD_CLIENT_ID", ""))) {
             for (Map<String, String> environment : webIdentityEnvironments(clientEnv)) {
                 assertThat(discover(environment))

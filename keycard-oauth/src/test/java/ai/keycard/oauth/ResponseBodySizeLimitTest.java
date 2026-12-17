@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Conformance tests for response body size limits (base.md rows 1, 1a, 1b, 1c and device-authorization.md row 36). */
 class ResponseBodySizeLimitTest {
 
     private static final int LIMIT = KeycardHttpTransport.MAX_RESPONSE_BODY_BYTES;
@@ -72,8 +71,8 @@ class ResponseBodySizeLimitTest {
     }
 
     @Test
-    @DisplayName("row 1: gzip token response inflating above 1 MiB fails with retryable invalid_response")
-    void row1_gzipTokenOverflow() throws Exception {
+    @DisplayName("gzip token response inflating above 1 MiB fails with retryable invalid_response")
+    void gzipTokenResponseInflatingAboveMiBFailsWithRetryableInvalidResponse() throws Exception {
         byte[] compressed = gzip(makeTokenJson(1024));
         assertThat(compressed.length).isLessThan(LIMIT);
 
@@ -106,8 +105,8 @@ class ResponseBodySizeLimitTest {
     }
 
     @Test
-    @DisplayName("row 1: exact 1 MiB decoded body succeeds and 1 MiB + 1 byte fails")
-    void row1_exactBoundary() throws Exception {
+    @DisplayName("exact 1 MiB decoded body succeeds and 1 MiB + 1 byte fails")
+    void exactMiBDecodedBodySucceedsAndMiBByteFails() throws Exception {
         byte[] exact = makeTokenJson(0);
         byte[] over = makeTokenJson(1);
         AtomicBoolean sendOver = new AtomicBoolean(false);
@@ -140,8 +139,8 @@ class ResponseBodySizeLimitTest {
     }
 
     @Test
-    @DisplayName("row 1a: discovery overflow on 200, 429, 503 is not negatively cached while 400 is")
-    void row1a_discoveryNegativeCaching() throws Exception {
+    @DisplayName("discovery overflow on 200, 429, 503 is not negatively cached while 400 is")
+    void discoveryOverflowOnIsNotNegativelyCachedWhileIs() throws Exception {
         record Case(int status, boolean expectNegativeCached) {}
         for (Case tc : List.of(new Case(200, false), new Case(429, false), new Case(503, false), new Case(400, true))) {
             TestClock clock = TestClock.start();
@@ -190,9 +189,8 @@ class ResponseBodySizeLimitTest {
     }
 
     @Test
-    @DisplayName(
-            "row 1a: JWKS discovery overflow maps to JwksException.Discovery and fetch overflow to JwksException.Fetch")
-    void row1a_jwksErrorMapping() throws Exception {
+    @DisplayName("JWKS discovery overflow maps to JwksException.Discovery and fetch overflow to JwksException.Fetch")
+    void jwksDiscoveryOverflowMapsToJwksExceptionDiscoveryAndFetchOverflowToJwksExceptionFetch() throws Exception {
         AtomicBoolean failDiscovery = new AtomicBoolean(true);
         HttpServer server = startServer();
         try {
@@ -227,8 +225,8 @@ class ResponseBodySizeLimitTest {
 
     @Test
     @DisplayName(
-            "row 1c: 400 token response with oversized body returns non-retryable invalid_response without parsing OAuth error")
-    void row1c_tokenEndpoint400Oversized() throws Exception {
+            "400 token response with oversized body returns non-retryable invalid_response without parsing OAuth error")
+    void oversizedBadRequestTokenResponseFailsWithoutParsingOAuthError() throws Exception {
         String prefix = "{\"error\":\"invalid_grant\",\"error_description\":\"";
         String suffix = "\"}";
         byte[] body = (prefix + "x".repeat(LIMIT - prefix.length() - suffix.length() + 256) + suffix)
@@ -264,8 +262,8 @@ class ResponseBodySizeLimitTest {
 
     @Test
     @DisplayName(
-            "row 1b and row 36: oversized device poll responses wrap 429/503 with undoubled interval and fail PollToken on 200/400/429/503")
-    void row1bAndRow36_devicePolling() throws Exception {
+            "oversized device poll responses wrap 429/503 with undoubled interval and fail PollToken on 200/400/429/503")
+    void oversizedDevicePollResponsesWrap429503WithUndoubledIntervalAndFailPollTokenOn200400429503() throws Exception {
         for (int status : List.of(429, 503)) {
             AtomicInteger pollCount = new AtomicInteger();
             HttpServer server = startServer();
@@ -381,8 +379,8 @@ class ResponseBodySizeLimitTest {
     }
 
     @Test
-    @DisplayName("row 36: pollUntilDone returns invalid_response directly for an oversized 200 or 400")
-    void row36_pollUntilDoneOversized200And400() throws Exception {
+    @DisplayName("pollUntilDone returns invalid_response directly for an oversized 200 or 400")
+    void polluntildoneReturnsInvalidResponseDirectlyForAnOversizedOr() throws Exception {
         for (int status : List.of(200, 400)) {
             AtomicInteger pollCount = new AtomicInteger();
             HttpServer server = startServer();
@@ -471,8 +469,8 @@ class ResponseBodySizeLimitTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {StubZone.DISCOVERY_PATH, StubZone.JWKS_PATH})
-    @DisplayName("row 1a: an oversized 200 from discovery or JWKS starts no retry delay")
-    void row1a_oversized200StartsNoDelay(String path) throws Exception {
+    @DisplayName("an oversized 200 from discovery or JWKS starts no retry delay")
+    void anOversizedFromDiscoveryOrJWKSStartsNoRetryDelay(String path) throws Exception {
         RSAKey key = new RSAKeyGenerator(2048).keyID("k1").generate();
         String jwks = new JWKSet(key.toPublicJWK()).toString();
         try (StubZone zone = StubZone.start().serveDiscovery()) {
@@ -495,8 +493,8 @@ class ResponseBodySizeLimitTest {
     }
 
     @Test
-    @DisplayName("row 1a: an oversized 429 or 503 keeps its Retry-After; an oversized 429 without one starts no delay")
-    void row1a_oversizedRetryAfterPacing() throws Exception {
+    @DisplayName("an oversized 429 or 503 keeps its Retry-After; an oversized 429 without one starts no delay")
+    void anOversizedOrKeepsItsRetryAfterAnOversizedWithoutOneStartsNoDelay() throws Exception {
         record Case(int status, String retryAfter, long pacedMillis) {}
         for (Case tc : List.of(
                 new Case(429, null, 0),

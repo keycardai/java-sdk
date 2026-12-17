@@ -37,7 +37,7 @@ public final class CredentialPlacementException extends KeycardException {
         }
 
         /**
-         * The spec's name for this reason.
+         * The stable code for this reason.
          *
          * @return a code such as {@code invalid_method}
          */

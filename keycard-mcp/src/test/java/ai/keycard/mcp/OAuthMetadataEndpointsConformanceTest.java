@@ -14,12 +14,11 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** oauth-metadata-endpoints.md, Unit Tests table. */
 class OAuthMetadataEndpointsConformanceTest {
 
     @Test
-    @DisplayName("row 1: protected-resource metadata has resource from the request and authorization_servers [issuer]")
-    void row1() throws Exception {
+    @DisplayName("protected-resource metadata has resource from the request and authorization_servers [issuer]")
+    void protectedResourceMetadataHasResourceFromTheRequestAndAuthorizationServersIssuer() throws Exception {
         try (TestServer server = metadataServer(URI.create("https://acme.keycard.cloud"), null)) {
             HttpResponse<String> response = server.get("/.well-known/oauth-protected-resource");
 
@@ -34,8 +33,8 @@ class OAuthMetadataEndpointsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 1: RFC 9728 path insertion describes the sub-path resource")
-    void row1PathInsertion() throws Exception {
+    @DisplayName("RFC 9728 path insertion describes the sub-path resource")
+    void rfcPathInsertionDescribesTheSubPathResource() throws Exception {
         try (TestServer server = metadataServer(URI.create("https://acme.keycard.cloud"), null)) {
             Map<String, Object> document = JSONObjectUtils.parse(
                     server.get("/.well-known/oauth-protected-resource/mcp").body());
@@ -45,8 +44,8 @@ class OAuthMetadataEndpointsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: configured scopes_supported, resource_name and resource_documentation appear")
-    void row2() throws Exception {
+    @DisplayName("configured scopes_supported, resource_name and resource_documentation appear")
+    void configuredScopesSupportedResourceNameAndResourceDocumentationAppear() throws Exception {
         TestServer server = new TestServer()
                 .servlet(
                         "/.well-known/oauth-protected-resource/*",
@@ -68,8 +67,8 @@ class OAuthMetadataEndpointsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: MCP-Protocol-Version 2025-03-26 doesn't change the document")
-    void row3() {
+    @DisplayName("MCP-Protocol-Version 2025-03-26 doesn't change the document")
+    void mcpProtocolVersionDoesnTChangeTheDocument() {
         try (TestServer server = metadataServer(URI.create("https://acme.keycard.cloud"), null)) {
             String plain = server.get("/.well-known/oauth-protected-resource").body();
             String versioned = server.get("/.well-known/oauth-protected-resource", "MCP-Protocol-Version", "2025-03-26")
@@ -80,8 +79,8 @@ class OAuthMetadataEndpointsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: the AS-metadata proxy returns the upstream document unmodified, query included")
-    void row4() {
+    @DisplayName("the AS-metadata proxy returns the upstream document unmodified, query included")
+    void theASMetadataProxyReturnsTheUpstreamDocumentUnmodifiedQueryIncluded() {
         try (StubZone zone = StubZone.start()) {
             String upstream = "{\"issuer\":\"" + zone.issuer() + "\",\"authorization_endpoint\":\"" + zone.issuer()
                     + "/oauth/authorize?resource=stale&keep=1\",\"x_custom\":[1,2]}";
@@ -99,7 +98,7 @@ class OAuthMetadataEndpointsConformanceTest {
     }
 
     @Test
-    @DisplayName("base row 12: the AS-metadata proxy rejects non-loopback HTTP before sending a request")
+    @DisplayName("the AS-metadata proxy rejects non-loopback HTTP before sending a request")
     void rejectsNonLoopbackIssuer() {
         assertThatThrownBy(() -> AuthorizationServerMetadataServlet.of(URI.create("http://zone.example")))
                 .isInstanceOf(ConfigurationException.class)
@@ -107,8 +106,8 @@ class OAuthMetadataEndpointsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: an upstream failure is 502 Bad Gateway")
-    void row5() throws Exception {
+    @DisplayName("an upstream failure is 502 Bad Gateway")
+    void anUpstreamFailureIsBadGateway() throws Exception {
         try (StubZone zone = StubZone.start()) {
             zone.respond("GET", StubZone.DISCOVERY_PATH, 500, "{}");
             try (TestServer server = metadataServer(zone.issuer(), null)) {
@@ -127,8 +126,8 @@ class OAuthMetadataEndpointsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: jwks.json serves the public key set when configured, 404 when not")
-    void row6() throws Exception {
+    @DisplayName("jwks.json serves the public key set when configured, 404 when not")
+    void jwksJsonServesThePublicKeySetWhenConfiguredWhenNot() throws Exception {
         try (TestServer server = metadataServer(URI.create("https://acme.keycard.cloud"), new JWKSet(TestServer.KEY))) {
             HttpResponse<String> response = server.get("/.well-known/jwks.json");
 

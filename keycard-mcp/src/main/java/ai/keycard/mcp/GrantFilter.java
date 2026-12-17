@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Exchanges the verified caller's token for one token per declared resource before the handler
- * runs, and stores the results as an {@link AccessContext} request attribute (grant-decorator.md).
+ * runs, and stores the results as an {@link AccessContext} request attribute.
  * Built by {@link AuthProvider#grant(String...)}.
  *
  * <pre>{@code

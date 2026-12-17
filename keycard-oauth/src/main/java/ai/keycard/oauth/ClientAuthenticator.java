@@ -3,8 +3,7 @@ package ai.keycard.oauth;
 import java.net.URI;
 
 /**
- * The client-authentication capability of a {@link Credential} (base.md credential operations,
- * spec-version 5).
+ * The client-authentication capability of a {@link Credential}.
  *
  * <p>It is a separate interface rather than a member of {@link Credential} so a credential
  * implemented outside the SDK keeps compiling without it. {@link ClientSecret}, {@code

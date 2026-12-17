@@ -41,11 +41,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * workload-identity.md (spec-version 7), Unit Tests table. Row 10 (the deprecated EKS
- * constructors) has no Java counterpart by design: Java ships no deprecated surface (see
- * docs/conformance-report.md).
- */
 class WorkloadIdentityConformanceTest {
 
     private static final URI ISSUER = URI.create("https://acme.keycard.cloud");
@@ -55,8 +50,8 @@ class WorkloadIdentityConformanceTest {
     Path dir;
 
     @Test
-    @DisplayName("row 1: the prepared request carries the source token as a jwt-bearer assertion, no Basic")
-    void row1() {
+    @DisplayName("the prepared request carries the source token as a jwt-bearer assertion, no Basic")
+    void thePreparedRequestCarriesTheSourceTokenAsAJwtBearerAssertionNoBasic() {
         URI resource = URI.create("https://api.example.com");
         TokenExchangeRequest request = WorkloadIdentity.of(() -> "platform.jwt.token")
                 .prepareTokenExchangeRequest(TokenExchangeContext.of("subject", resource, ISSUER));
@@ -71,8 +66,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: a changed source token is used on the next request; nothing is cached")
-    void row2() throws IOException {
+    @DisplayName("a changed source token is used on the next request; nothing is cached")
+    void aChangedSourceTokenIsUsedOnTheNextRequestNothingIsCached() throws IOException {
         Path file = write("first-token");
         WorkloadIdentity credential = WorkloadIdentity.of(FileTokenSource.of(file));
 
@@ -84,8 +79,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: a source failure is a runtime error carrying the source identifier and cause")
-    void row3() throws IOException {
+    @DisplayName("a source failure is a runtime error carrying the source identifier and cause")
+    void aSourceFailureIsARuntimeErrorCarryingTheSourceIdentifierAndCause() throws IOException {
         Path file = write("token");
         WorkloadIdentity fromFile = WorkloadIdentity.of(FileTokenSource.of(file));
         Files.delete(file);
@@ -121,8 +116,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: a bare lambda is accepted as a source")
-    void row4() {
+    @DisplayName("a bare lambda is accepted as a source")
+    void aBareLambdaIsAcceptedAsASource() {
         AtomicInteger calls = new AtomicInteger();
         WorkloadIdentity credential = WorkloadIdentity.of(() -> "token-" + calls.incrementAndGet());
 
@@ -131,8 +126,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4a: a configured client_id rides on the token request; unconfigured, none is sent")
-    void row4a() {
+    @DisplayName("a configured client_id rides on the token request; unconfigured, none is sent")
+    void aConfiguredClientIdRidesOnTheTokenRequestUnconfiguredNoneIsSent() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("POST", StubZone.TOKEN_PATH, 200, "{\"access_token\":\"at\"}");
 
@@ -165,8 +160,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4b: client authentication is form fields only, client_id only when configured")
-    void row4b() {
+    @DisplayName("client authentication is form fields only, client_id only when configured")
+    void clientAuthenticationIsFormFieldsOnlyClientIdOnlyWhenConfigured() {
         ClientAuthentication with = WorkloadIdentity.builder(() -> "platform-token")
                 .clientId("app-cred-1")
                 .build()
@@ -185,8 +180,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4d: the code exchange, refresh and device clients refuse a credential without client_id")
-    void row4d() {
+    @DisplayName("the code exchange, refresh and device clients refuse a credential without client_id")
+    void theCodeExchangeRefreshAndDeviceClientsRefuseACredentialWithoutClientId() {
         AtomicInteger calls = new AtomicInteger();
         WorkloadIdentity withoutId = WorkloadIdentity.of(() -> {
             calls.incrementAndGet();
@@ -215,8 +210,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4e: client credentials and token exchange run without client_id and don't send one")
-    void row4e() {
+    @DisplayName("client credentials and token exchange run without client_id and don't send one")
+    void clientCredentialsAndTokenExchangeRunWithoutClientIdAndDonTSendOne() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("POST", StubZone.TOKEN_PATH, 200, "{\"access_token\":\"at\"}");
             WorkloadIdentity withoutId = WorkloadIdentity.of(() -> "platform-token");
@@ -236,8 +231,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4c: a token that is not a JWT is sent unchanged")
-    void row4c() {
+    @DisplayName("a token that is not a JWT is sent unchanged")
+    void aTokenThatIsNotAJWTIsSentUnchanged() {
         String opaque = "  not-a-jwt: opaque/value  ";
         WorkloadIdentity credential = WorkloadIdentity.of(() -> opaque);
 
@@ -246,8 +241,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: an explicit token_file_path to a non-empty file is used and validated at construction")
-    void row5() throws IOException {
+    @DisplayName("an explicit token_file_path to a non-empty file is used and validated at construction")
+    void anExplicitTokenFilePathToANonEmptyFileIsUsedAndValidatedAtConstruction() throws IOException {
         Path file = write("  file-token\n");
 
         FileTokenSource source = FileTokenSource.builder()
@@ -268,8 +263,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: without a path, the first set discovery variable wins, env_var_name first")
-    void row6() throws IOException {
+    @DisplayName("without a path, the first set discovery variable wins, env_var_name first")
+    void withoutAPathTheFirstSetDiscoveryVariableWinsEnvVarNameFirst() throws IOException {
         Path custom = write("custom-token");
         Path eks = write("eks-token");
         Path aws = write("aws-token");
@@ -314,8 +309,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 7: no path and no discovery variable is a configuration error at construction")
-    void row7() {
+    @DisplayName("no path and no discovery variable is a configuration error at construction")
+    void noPathAndNoDiscoveryVariableIsAConfigurationErrorAtConstruction() {
         assertThatThrownBy(() -> discover("MY_TOKEN_FILE", Map.of("UNRELATED", "x")))
                 .isInstanceOfSatisfying(WorkloadIdentityConfigurationException.class, e -> {
                     assertThat(e.source()).isEqualTo("file");
@@ -325,8 +320,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8: GCP fetch carries the identity path, audience, format=full and Metadata-Flavor")
-    void row8() {
+    @DisplayName("GCP fetch carries the identity path, audience, format=full and Metadata-Flavor")
+    void gcpFetchCarriesTheIdentityPathAudienceFormatFullAndMetadataFlavor() {
         try (StubZone metadata = StubZone.start()) {
             metadata.respond(
                     "GET",
@@ -345,8 +340,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8: a non-200 GCP response is a runtime error; a blank audience fails at construction")
-    void row8Failures() {
+    @DisplayName("a non-200 GCP response is a runtime error; a blank audience fails at construction")
+    void aNonGCPResponseIsARuntimeErrorABlankAudienceFailsAtConstruction() {
         try (StubZone metadata = StubZone.start()) {
             metadata.respond("GET", "/computeMetadata/v1/instance/service-accounts/default/identity", 403, "{}");
             GcpMetadataTokenSource source = GcpMetadataTokenSource.builder("aud")
@@ -366,8 +361,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8: an unreachable metadata server is a retryable runtime error")
-    void row8Unreachable() throws IOException {
+    @DisplayName("an unreachable metadata server is a retryable runtime error")
+    void anUnreachableMetadataServerIsARetryableRuntimeError() throws IOException {
         GcpMetadataTokenSource source = GcpMetadataTokenSource.builder("aud")
                 .metadataUrl(AuthorizationServerDiscoveryConformanceTest.closedPort())
                 .build();
@@ -380,8 +375,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 20: the GCP 429 is retryable regardless of the body")
-    void row20() {
+    @DisplayName("the GCP 429 is retryable regardless of the body")
+    void theGCPIsRetryableRegardlessOfTheBody() {
         for (String body : List.of("", "{\"error\":\"invalid_client\"}")) {
             try (StubZone metadata = StubZone.start()) {
                 metadata.respond("GET", "/computeMetadata/v1/instance/service-accounts/default/identity", 429, body);
@@ -398,8 +393,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 9: Fly POSTs {\"aud\": audience} to /v1/tokens/oidc on the overridden socket")
-    void row9() {
+    @DisplayName("Fly POSTs {\"aud\": audience} to /v1/tokens/oidc on the overridden socket")
+    void flyPOSTsAudAudienceToV1TokensOidcOnTheOverriddenSocket() {
         try (FlyApiStub fly = FlyApiStub.start(dir.resolve("api.sock"), FlyApiStub.http(200, "fly.signed.jwt\n"))) {
             FlyTokenSource source = FlyTokenSource.builder()
                     .audience("https://acme.keycard.cloud")
@@ -416,8 +411,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 9: without an audience the body is {}; the default socket is /.fly/api")
-    void row9NoAudience() {
+    @DisplayName("without an audience the body is {}; the default socket is /.fly/api")
+    void flyUsesAnEmptyBodyWithoutAnAudienceAndDefaultsToFlyApiSocket() {
         assertThat(FlyTokenSource.DEFAULT_SOCKET_PATH).isEqualTo(Path.of("/.fly/api"));
         assertThat(FlyTokenSource.builder().build()).hasToString("FlyTokenSource[/.fly/api]");
         try (FlyApiStub fly = FlyApiStub.start(dir.resolve("api.sock"), FlyApiStub.http(200, "fly.jwt"))) {
@@ -430,8 +425,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 20: the Fly 429 is retryable regardless of the body")
-    void row20Fly() {
+    @DisplayName("the Fly 429 is retryable regardless of the body")
+    void flyRateLimitIsRetryableRegardlessOfTheBody() {
         for (String body : List.of("", "{\"error\":\"invalid_client\"}")) {
             try (FlyApiStub fly = FlyApiStub.start(dir.resolve("api.sock"), FlyApiStub.http(429, body))) {
                 FlyTokenSource source =
@@ -676,8 +671,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 21 and 22: an empty or missing file is retryable only after construction")
-    void rows21And22() throws IOException {
+    @DisplayName("an empty or missing file is retryable only after construction")
+    void anEmptyOrMissingFileIsRetryableOnlyAfterConstruction() throws IOException {
         for (boolean remove : List.of(false, true)) {
             Path path = write("token");
             FileTokenSource source = FileTokenSource.of(path);
@@ -699,8 +694,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 23: a custom failure is non-retryable even with a 429 cause")
-    void row23() {
+    @DisplayName("a custom failure is non-retryable even with a 429 cause")
+    void aCustomFailureIsNonRetryableEvenWithACause() {
         for (RuntimeException cause :
                 List.of(new IllegalStateException("source failed"), new HttpStatusException("rate limited", 429, ""))) {
             WorkloadIdentity custom = WorkloadIdentity.of(() -> {
@@ -716,8 +711,8 @@ class WorkloadIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 24: an explicitly marked custom error passes through unchanged")
-    void row24() {
+    @DisplayName("an explicitly marked custom error passes through unchanged")
+    void anExplicitlyMarkedCustomErrorPassesThroughUnchanged() {
         IOException cause = new IOException("source unavailable");
         WorkloadIdentityRuntimeException marked =
                 new WorkloadIdentityRuntimeException("transient", "test-source", cause, true);

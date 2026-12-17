@@ -55,7 +55,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** token-introspection.md (spec-version 1), Unit Tests table. */
 class TokenIntrospectionConformanceTest {
 
     // A nonstandard path makes derivation from the issuer fail.
@@ -69,8 +68,8 @@ class TokenIntrospectionConformanceTest {
     Path keyDirectory;
 
     @Test
-    @DisplayName("row 1: client-secret credential sends form POST with token and HTTP Basic auth")
-    void row1() {
+    @DisplayName("client-secret credential sends form POST with token and HTTP Basic auth")
+    void clientSecretCredentialSendsFormPOSTWithTokenAndHTTPBasicAuth() {
         try (StubZone zone = zone()) {
             String token = "opaque token+%&=";
             TokenIntrospectionClient client = builder(zone)
@@ -93,8 +92,8 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: private-key JWT credential sends headers and fields with zone issuer as sole audience")
-    void row2() throws Exception {
+    @DisplayName("private-key JWT credential sends headers and fields with zone issuer as sole audience")
+    void privateKeyJWTCredentialSendsHeadersAndFieldsWithZoneIssuerAsSoleAudience() throws Exception {
         try (StubZone zone = zone()) {
             WebIdentity identity = WebIdentity.builder()
                     .clientId(CLIENT_ID)
@@ -120,8 +119,8 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: active access-token response with all fields populates typed fields and scope list")
-    void row3() {
+    @DisplayName("active access-token response with all fields populates typed fields and scope list")
+    void activeAccessTokenResponseWithAllFieldsPopulatesTypedFieldsAndScopeList() {
         try (StubZone zone = zone()) {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("active", true);
@@ -154,8 +153,8 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: response with only active false returns inactive result with no error")
-    void row4() {
+    @DisplayName("response with only active false returns inactive result with no error")
+    void responseWithOnlyActiveFalseReturnsInactiveResultWithNoError() {
         try (StubZone zone = zone()) {
             zone.respond("POST", INTROSPECT_PATH, 200, JSONObjectUtils.toJSONString(Map.of("active", false)));
 
@@ -208,8 +207,8 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: metadata without introspection endpoint fails without a fallback request")
-    void row5() {
+    @DisplayName("metadata without introspection endpoint fails without a fallback request")
+    void metadataWithoutIntrospectionEndpointFailsWithoutAFallbackRequest() {
         try (StubZone zone = StubZone.start()) {
             serveMetadataWithoutIntrospection(zone);
 
@@ -229,8 +228,9 @@ class TokenIntrospectionConformanceTest {
         "429,invalid_client,true",
         "503,invalid_client,true"
     })
-    @DisplayName("row 6: OAuth errors preserve status, code and description and follow base retryability")
-    void row6(int status, String code, boolean retryable) {
+    @DisplayName("OAuth errors preserve status, code and description and follow base retryability")
+    void oauthErrorsPreserveStatusCodeAndDescriptionAndFollowBaseRetryability(
+            int status, String code, boolean retryable) {
         try (StubZone zone = zone()) {
             zone.respond("POST", INTROSPECT_PATH, status, errorBody(code, "server explanation"));
 
@@ -246,8 +246,8 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 7: transport failure or 5xx including server_error is retryable with no hidden retry")
-    void row7() {
+    @DisplayName("transport failure or 5xx including server_error is retryable with no hidden retry")
+    void transportFailureOrXxIncludingServerErrorIsRetryableWithNoHiddenRetry() {
         try (StubZone zone = zone()) {
             zone.respond("POST", INTROSPECT_PATH, 500, errorBody("server_error", "vault unavailable"));
             assertThatThrownBy(() -> client(zone).introspectToken("token"))
@@ -293,8 +293,8 @@ class TokenIntrospectionConformanceTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "not json", "[]", "{}", "{\"active\":\"true\"}", "{\"active\":1}", "{\"active\":null}"})
-    @DisplayName("row 8: empty body, malformed JSON, or missing or non-boolean active raises invalid_response")
-    void row8(String body) {
+    @DisplayName("empty body, malformed JSON, or missing or non-boolean active raises invalid_response")
+    void emptyBodyMalformedJSONOrMissingOrNonBooleanActiveRaisesInvalidResponse(String body) {
         try (StubZone zone = zone()) {
             zone.respond("POST", INTROSPECT_PATH, new StubResponse(200, Map.of(), body));
 
@@ -308,8 +308,8 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 9: two calls with the same token send two introspection requests with no caching")
-    void row9() {
+    @DisplayName("two calls with the same token send two introspection requests with no caching")
+    void twoCallsWithTheSameTokenSendTwoIntrospectionRequestsWithNoCaching() {
         try (StubZone zone = zone()) {
             TokenIntrospectionClient client = client(zone);
 
@@ -325,8 +325,8 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 10: pre-discovered metadata skips discovery")
-    void row10() {
+    @DisplayName("pre-discovered metadata skips discovery")
+    void preDiscoveredMetadataSkipsDiscovery() {
         try (StubZone zone = zone()) {
             TokenIntrospection result = TokenIntrospectionClient.builder(metadata(INTROSPECTION_ENDPOINT))
                     .credential(ClientSecret.of(CLIENT_ID, CLIENT_SECRET))
@@ -340,8 +340,8 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 11: credential without client authentication fails before any request")
-    void row11() {
+    @DisplayName("credential without client authentication fails before any request")
+    void credentialWithoutClientAuthenticationFailsBeforeAnyRequest() {
         try (StubZone zone = zone()) {
             Credential withoutAuth = context ->
                     TokenExchangeRequest.builder(context.subjectToken()).build();
@@ -355,8 +355,8 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12: empty or null token fails before any request")
-    void row12() {
+    @DisplayName("empty or null token fails before any request")
+    void emptyOrNullTokenFailsBeforeAnyRequest() {
         try (StubZone zone = zone()) {
             TokenIntrospectionClient client = client(zone);
 
@@ -370,8 +370,8 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 13: active response with iss and unknown claims preserves typed iss and unknown claims")
-    void row13() {
+    @DisplayName("active response with iss and unknown claims preserves typed iss and unknown claims")
+    void activeResponseWithIssAndUnknownClaimsPreservesTypedIssAndUnknownClaims() {
         try (StubZone zone = zone()) {
             Map<String, Object> act = Map.of("sub", "agent-1");
             Map<String, Object> body = new LinkedHashMap<>();
@@ -397,8 +397,8 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 14: active refresh-token response without token_type succeeds with null tokenType")
-    void row14() {
+    @DisplayName("active refresh-token response without token_type succeeds with null tokenType")
+    void activeRefreshTokenResponseWithoutTokenTypeSucceedsWithNullTokenType() {
         try (StubZone zone = zone()) {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("active", true);
@@ -421,8 +421,8 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 15: token_type_hint is sent unchanged when set and omitted otherwise")
-    void row15() {
+    @DisplayName("token_type_hint is sent unchanged when set and omitted otherwise")
+    void tokenTypeHintIsSentUnchangedWhenSetAndOmittedOtherwise() {
         try (StubZone zone = zone()) {
             TokenIntrospectionClient client = client(zone);
 
@@ -513,7 +513,7 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5a: introspection rejects non-loopback HTTP endpoints in discovered and supplied metadata")
+    @DisplayName("introspection rejects non-loopback HTTP endpoints in discovered and supplied metadata")
     void rejectsCleartextIntrospectionEndpoint() {
         try (StubZone zone = StubZone.start()) {
             URI insecureEndpoint = URI.create("http://zone.example" + INTROSPECT_PATH);
@@ -533,7 +533,7 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5a: introspection rejects a non-loopback HTTP issuer before making requests")
+    @DisplayName("introspection rejects a non-loopback HTTP issuer before making requests")
     void rejectsCleartextDiscoveryIssuer() {
         URI issuer = URI.create("http://zone.example");
         assertThatThrownBy(() -> TokenIntrospectionClient.builder(issuer))
@@ -545,7 +545,7 @@ class TokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5b: introspection sends requests to HTTP loopback issuers and endpoints")
+    @DisplayName("introspection sends requests to HTTP loopback issuers and endpoints")
     void introspectsOnLoopback() {
         try (StubZone zone = StubZone.start()) {
             zone.respond("POST", INTROSPECT_PATH, 200, "{\"active\":false}");

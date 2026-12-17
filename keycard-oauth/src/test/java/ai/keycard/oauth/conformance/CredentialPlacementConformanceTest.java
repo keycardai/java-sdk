@@ -28,7 +28,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** credential-placement.md (spec-version 4), Unit Tests tables. */
 class CredentialPlacementConformanceTest {
 
     /** The secret in refusal rows: long enough not to occur by chance in a message. */
@@ -186,7 +185,7 @@ class CredentialPlacementConformanceTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("placements")
-    @DisplayName("rows 1 and 3 to 17: placement returns every field and nothing else")
+    @DisplayName("placement returns every field and nothing else")
     void placement(Placement row) {
         TokenPresentation presentation = TokenPresentation.of(token(row.response()), row.allowHeader());
 
@@ -198,8 +197,8 @@ class CredentialPlacementConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: a response without token_type, through the token endpoint parser, is sent as Bearer")
-    void row2() {
+    @DisplayName("a response without token_type, through the token endpoint parser, is sent as Bearer")
+    void aResponseWithoutTokenTypeThroughTheTokenEndpointParserIsSentAsBearer() {
         TokenResponse token;
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("POST", StubZone.TOKEN_PATH, 200, "{\"access_token\": \"t\"}");
@@ -217,7 +216,7 @@ class CredentialPlacementConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 1 and 7: header names compare without regard to case")
+    @DisplayName("header names compare without regard to case")
     void headerNamesIgnoreCase() {
         TokenPresentation bearer = TokenPresentation.of(token("{\"token_type\": \"Bearer\"}"));
         TokenPresentation apiKey =
@@ -415,12 +414,12 @@ class CredentialPlacementConformanceTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("refusals")
-    @DisplayName("rows 18 to 47: placement refuses with the reason, and the message does not hold the secret")
+    @DisplayName("placement refuses with the reason, and the message does not hold the secret")
     void refusal(Refusal row) {
         assertRefusal(row);
     }
 
-    /** Refusals that no spec row lists: secrets and entries of the wrong JSON type. */
+    /** Rejects secrets and entries of the wrong JSON type. */
     static Stream<Refusal> moreRefusals() {
         Predicate<String> standard = TokenPresentation::defaultAllowHeader;
         return Stream.of(
@@ -498,8 +497,8 @@ class CredentialPlacementConformanceTest {
     }
 
     @Test
-    @DisplayName("row 48: defaultAllowRedirect allows the same scheme, host and port, with default ports matching")
-    void row48() {
+    @DisplayName("defaultAllowRedirect allows the same scheme, host and port, with default ports matching")
+    void defaultallowredirectAllowsTheSameSchemeHostAndPortWithDefaultPortsMatching() {
         List<List<String>> pairs = List.of(
                 List.of("https://a.example/x", "https://a.example:443/y"),
                 List.of("http://a.example/x", "http://a.example:80/y"),
@@ -523,7 +522,7 @@ class CredentialPlacementConformanceTest {
     }
 
     @Test
-    @DisplayName("each reason's code is the spec's name for it")
+    @DisplayName("each reason exposes its stable code")
     void reasonCodes() {
         assertThat(Stream.of(Reason.values()).map(Reason::code))
                 .containsExactly(
@@ -549,8 +548,8 @@ class CredentialPlacementConformanceTest {
     }
 
     @Test
-    @DisplayName("row 49: printed forms show the names in each map, never the username or the password")
-    void row49() {
+    @DisplayName("printed forms show the names in each map, never the username or the password")
+    void printedFormsShowTheNamesInEachMapNeverTheUsernameOrThePassword() {
         TokenResponse token = token("{\"token_type\": \"Keycard-Password\", \"username\": \"plaid-client-id\","
                 + " \"access_token\": \"plaid-secret\", \"user_id\": \"uid-secret\", \"method\": " + PLAID_METHOD
                 + "}");

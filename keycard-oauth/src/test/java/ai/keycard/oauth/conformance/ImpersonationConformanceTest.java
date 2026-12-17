@@ -18,14 +18,13 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** impersonation.md, Unit Tests table. */
 class ImpersonationConformanceTest {
 
     private static final URI RESOURCE = URI.create("https://api.example.com");
 
     @Test
-    @DisplayName("row 1: a substitute-user token for the user, no actor token, the substitute-user type")
-    void row1() throws Exception {
+    @DisplayName("a substitute-user token for the user, no actor token, the substitute-user type")
+    void aSubstituteUserTokenForTheUserNoActorTokenTheSubstituteUserType() throws Exception {
         try (StubZone zone = zone()) {
             TokenExchangeClient client = TokenExchangeClient.builder(zone.issuer())
                     .credential(ClientSecret.of("gw", "gw-secret"))
@@ -57,8 +56,8 @@ class ImpersonationConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 2 and 3: invalid_grant for an unknown user, unauthorized_client without permission")
-    void rows2And3() {
+    @DisplayName("invalid_grant for an unknown user, unauthorized_client without permission")
+    void invalidGrantForAnUnknownUserUnauthorizedClientWithoutPermission() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             TokenExchangeClient client = TokenExchangeClient.builder(zone.issuer())
                     .credential(ClientSecret.of("gw", "gw-secret"))
@@ -75,8 +74,8 @@ class ImpersonationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: a missing resource is a client-side validation error")
-    void row4() {
+    @DisplayName("a missing resource is a client-side validation error")
+    void aMissingResourceIsAClientSideValidationError() {
         try (StubZone zone = zone()) {
             TokenExchangeClient client = TokenExchangeClient.builder(zone.issuer())
                     .credential(ClientSecret.of("gw", "gw-secret"))
@@ -89,8 +88,8 @@ class ImpersonationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: with no scope, none is sent and the server's defaults apply")
-    void row5() {
+    @DisplayName("with no scope, none is sent and the server's defaults apply")
+    void withNoScopeNoneIsSentAndTheServerSDefaultsApply() {
         try (StubZone zone = zone()) {
             TokenExchangeClient.builder(zone.issuer())
                     .credential(ClientSecret.of("gw", "gw-secret"))
@@ -102,8 +101,8 @@ class ImpersonationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: an assertion-based credential authenticates in the body, with no Basic header")
-    void row6() {
+    @DisplayName("an assertion-based credential authenticates in the body, with no Basic header")
+    void anAssertionBasedCredentialAuthenticatesInTheBodyWithNoBasicHeader() {
         try (StubZone zone = zone()) {
             TokenExchangeClient.builder(zone.issuer())
                     .credential(WorkloadIdentity.of(() -> "svid.jwt"))

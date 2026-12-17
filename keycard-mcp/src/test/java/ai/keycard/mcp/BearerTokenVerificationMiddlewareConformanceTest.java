@@ -28,12 +28,11 @@ import java.util.logging.Logger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** bearer-token-verification-middleware.md, Unit Tests table. */
 class BearerTokenVerificationMiddlewareConformanceTest {
 
     @Test
-    @DisplayName("row 26: a provider accepts ML-DSA-65 only with an explicit allowlist")
-    void row26() {
+    @DisplayName("a provider accepts ML-DSA-65 only with an explicit allowlist")
+    void aProviderAcceptsMLDSAOnlyWithAnExplicitAllowlist() {
         String algorithm = MlDsaVectors.ML_DSA_65;
         String bearer = "Bearer " + MlDsaVectors.token(algorithm);
         for (boolean optIn : List.of(false, true)) {
@@ -64,8 +63,8 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     }
 
     @Test
-    @DisplayName("row 1: no Authorization header is 401 with a resource_metadata challenge")
-    void row1() {
+    @DisplayName("no Authorization header is 401 with a resource_metadata challenge")
+    void noAuthorizationHeaderIsWithAResourceMetadataChallenge() {
         try (StubZone zone = TestServer.zone();
                 TestServer server = protect(zone, new String[0])) {
             HttpResponse<String> response = server.get("/mcp");
@@ -78,8 +77,8 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: a header that is not two parts is 400")
-    void row2() {
+    @DisplayName("a header that is not two parts is 400")
+    void aHeaderThatIsNotTwoPartsIs() {
         try (StubZone zone = TestServer.zone();
                 TestServer server = protect(zone, new String[0])) {
             for (String header : List.of("Bearer", "Bearer a b", "garbage")) {
@@ -91,8 +90,8 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: a non-bearer scheme is 401 invalid_token")
-    void row3() {
+    @DisplayName("a non-bearer scheme is 401 invalid_token")
+    void aNonBearerSchemeIsInvalidToken() {
         try (StubZone zone = TestServer.zone();
                 TestServer server = protect(zone, new String[0])) {
             HttpResponse<String> response = server.get("/mcp", "Authorization", BasicAuth.header("user", "pass"));
@@ -105,8 +104,8 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: a valid token proceeds with the auth context populated")
-    void row4() {
+    @DisplayName("a valid token proceeds with the auth context populated")
+    void aValidTokenProceedsWithTheAuthContextPopulated() {
         try (StubZone zone = TestServer.zone();
                 TestServer server = protect(zone, new String[0])) {
             HttpResponse<String> response =
@@ -125,8 +124,8 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4a: the caller exposes both audiences and the complete actor chain")
-    void row4a() throws Exception {
+    @DisplayName("the caller exposes both audiences and the complete actor chain")
+    void theCallerExposesBothAudiencesAndTheCompleteActorChain() throws Exception {
         List<String> audiences = List.of("resource-a", "resource-b");
         Map<String, Object> actor = Map.of("sub", "actor", "act", Map.of("sub", "previous"));
 
@@ -136,14 +135,14 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4b: the caller exposes a scalar audience as a one-element list")
-    void row4b() throws Exception {
+    @DisplayName("the caller exposes a scalar audience as a one-element list")
+    void theCallerExposesAScalarAudienceAsAOneElementList() throws Exception {
         assertThat(callerClaims("resource-a", Map.of())).containsEntry("aud", List.of("resource-a"));
     }
 
     @Test
-    @DisplayName("row 5: an invalid, expired or wrong-issuer token is 401 invalid_token")
-    void row5() {
+    @DisplayName("an invalid, expired or wrong-issuer token is 401 invalid_token")
+    void anInvalidExpiredOrWrongIssuerTokenIsInvalidToken() {
         try (StubZone zone = TestServer.zone();
                 StubZone other = TestServer.zone();
                 TestServer server = protect(zone, new String[0])) {
@@ -158,8 +157,8 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: a valid token missing a required scope is 403 insufficient_scope")
-    void row6() {
+    @DisplayName("a valid token missing a required scope is 403 insufficient_scope")
+    void aValidTokenMissingARequiredScopeIsInsufficientScope() {
         try (StubZone zone = TestServer.zone();
                 TestServer server = protect(zone, new String[] {"write"})) {
             HttpResponse<String> response =
@@ -172,9 +171,8 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     }
 
     @Test
-    @DisplayName(
-            "rows 7 and 8: no audience warns once and accepts any resource; an audience doesn't warn and rejects others")
-    void rows7And8() {
+    @DisplayName("no audience warns once and accepts any resource; an audience doesn't warn and rejects others")
+    void noAudienceWarnsOnceAndAcceptsAnyResourceAnAudienceDoesnTWarnAndRejectsOthers() {
         List<LogRecord> warnings = new ArrayList<>();
         Logger logger = Logger.getLogger(TokenVerifier.class.getName());
         Handler capture = new Handler() {
@@ -227,32 +225,32 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8a: a scalar audience matches the second configured audience")
-    void row8a() {
+    @DisplayName("a scalar audience matches the second configured audience")
+    void aScalarAudienceMatchesTheSecondConfiguredAudience() {
         assertAudienceResponse("resource-b", 200);
     }
 
     @Test
-    @DisplayName("row 8b: a scalar audience with no match is 401 invalid_token")
-    void row8b() {
+    @DisplayName("a scalar audience with no match is 401 invalid_token")
+    void aScalarAudienceWithNoMatchIsInvalidToken() {
         assertAudienceResponse("resource-c", 401);
     }
 
     @Test
-    @DisplayName("row 8c: an array audience with one match proceeds")
-    void row8c() {
+    @DisplayName("an array audience with one match proceeds")
+    void anArrayAudienceWithOneMatchProceeds() {
         assertAudienceResponse(List.of("resource-c", "resource-b"), 200);
     }
 
     @Test
-    @DisplayName("row 8d: an array audience with no match is 401 invalid_token")
-    void row8d() {
+    @DisplayName("an array audience with no match is 401 invalid_token")
+    void anArrayAudienceWithNoMatchIsInvalidToken() {
         assertAudienceResponse(List.of("resource-c", "resource-d"), 401);
     }
 
     @Test
-    @DisplayName("row 8e: explicitly empty audiences are a configuration error")
-    void row8e() {
+    @DisplayName("explicitly empty audiences are a configuration error")
+    void explicitlyEmptyAudiencesAreAConfigurationError() {
         try (StubZone zone = TestServer.zone()) {
             assertThatThrownBy(() ->
                             TokenVerifier.builder(zone.issuer()).audiences().build())
@@ -262,8 +260,8 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8e: the auth provider rejects explicitly empty audiences")
-    void row8eAuthProvider() {
+    @DisplayName("the auth provider rejects explicitly empty audiences")
+    void theAuthProviderRejectsExplicitlyEmptyAudiences() {
         try (StubZone zone = TestServer.zone()) {
             assertThatThrownBy(() -> AuthProvider.builder(zone.issuer()).audiences())
                     .isInstanceOf(ConfigurationException.class)
@@ -293,8 +291,8 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     }
 
     @Test
-    @DisplayName("row 9: a JWKS fetch failure is 503 temporarily_unavailable with no challenge")
-    void row9() {
+    @DisplayName("a JWKS fetch failure is 503 temporarily_unavailable with no challenge")
+    void aJWKSFetchFailureIsTemporarilyUnavailableWithNoChallenge() {
         try (StubZone zone = StubZone.start().serveDiscovery();
                 TestServer server = protect(zone, new String[0])) {
             zone.respond("GET", StubZone.JWKS_PATH, 500, "{}");
@@ -309,8 +307,8 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     }
 
     @Test
-    @DisplayName("row 10: a discovery failure is 503 temporarily_unavailable with no challenge")
-    void row10() {
+    @DisplayName("a discovery failure is 503 temporarily_unavailable with no challenge")
+    void aDiscoveryFailureIsTemporarilyUnavailableWithNoChallenge() {
         try (StubZone zone = StubZone.start();
                 TestServer server = protect(zone, new String[0])) {
             zone.respond("GET", StubZone.DISCOVERY_PATH, 503, "{}");
@@ -324,8 +322,8 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     }
 
     @Test
-    @DisplayName("row 11: a kid absent from a JWKS that loaded is 401 invalid_token")
-    void row11() {
+    @DisplayName("a kid absent from a JWKS that loaded is 401 invalid_token")
+    void aKidAbsentFromAJWKSThatLoadedIsInvalidToken() {
         try (StubZone zone = TestServer.zone();
                 TestServer server = protect(zone, new String[0])) {
             String unknownKid = TestServer.token(zone, "read", TestServer.AUDIENCE, "rotated-away");

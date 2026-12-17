@@ -24,7 +24,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** multi-zone-support.md, Unit Tests table, plus the TokenVerifier surface it relies on. */
 class MultiZoneSupportConformanceTest {
 
     private static RSAKey keyA;
@@ -37,8 +36,8 @@ class MultiZoneSupportConformanceTest {
     }
 
     @Test
-    @DisplayName("row 1: a credential built from two zones is multi-zone, each zone with its own pair")
-    void row1() {
+    @DisplayName("a credential built from two zones is multi-zone, each zone with its own pair")
+    void aCredentialBuiltFromTwoZonesIsMultiZoneEachZoneWithItsOwnPair() {
         URI a = URI.create("https://a.keycard.cloud");
         URI b = URI.create("https://b.keycard.cloud");
         ClientSecret credential =
@@ -51,8 +50,8 @@ class MultiZoneSupportConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: an inbound token for zone A verifies against A's issuer; B's keys are never used")
-    void row2() {
+    @DisplayName("an inbound token for zone A verifies against A's issuer; B's keys are never used")
+    void anInboundTokenForZoneAVerifiesAgainstASIssuerBSKeysAreNeverUsed() {
         try (StubZone a = zone(keyA);
                 StubZone b = zone(keyB)) {
             TokenVerifier verifier = verifier(a, b);
@@ -68,8 +67,8 @@ class MultiZoneSupportConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: an outbound exchange for zone A uses A's credential and targets A")
-    void row3() {
+    @DisplayName("an outbound exchange for zone A uses A's credential and targets A")
+    void anOutboundExchangeForZoneAUsesASCredentialAndTargetsA() {
         try (StubZone a = exchangeZone();
                 StubZone b = exchangeZone()) {
             ClientSecret credential = ClientSecret.perZone(Map.of(
@@ -91,8 +90,8 @@ class MultiZoneSupportConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: a zone the verifier doesn't trust fails closed")
-    void row4() {
+    @DisplayName("a zone the verifier doesn't trust fails closed")
+    void aZoneTheVerifierDoesnTTrustFailsClosed() {
         try (StubZone a = zone(keyA)) {
             TokenVerifier verifier = verifier(a);
 
@@ -102,8 +101,8 @@ class MultiZoneSupportConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: an exchange for a zone with no configured credential fails closed, sending nothing")
-    void row5() {
+    @DisplayName("an exchange for a zone with no configured credential fails closed, sending nothing")
+    void anExchangeForAZoneWithNoConfiguredCredentialFailsClosedSendingNothing() {
         try (StubZone a = exchangeZone();
                 StubZone c = exchangeZone()) {
             TokenExchangeClient client = TokenExchangeClient.builder(a.issuer())
@@ -118,8 +117,8 @@ class MultiZoneSupportConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: interleaved requests for zones A and B are each served from their own caches")
-    void row6() {
+    @DisplayName("interleaved requests for zones A and B are each served from their own caches")
+    void interleavedRequestsForZonesAAndBAreEachServedFromTheirOwnCaches() {
         try (StubZone a = zone(keyA);
                 StubZone b = zone(keyB)) {
             TokenVerifier verifier = verifier(a, b);

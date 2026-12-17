@@ -36,10 +36,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * web-identity.md (spec-version 2), Unit Tests table. {@code audience_config} isn't offered in
- * Java (row 9 holds trivially: the assertion's {@code aud} is always the endpoint URL).
- */
+/** The client assertion uses the token endpoint as its audience. */
 class WebIdentityConformanceTest {
 
     private static final URI ZONE = URI.create("https://zone.example");
@@ -50,8 +47,8 @@ class WebIdentityConformanceTest {
     Path dir;
 
     @Test
-    @DisplayName("row 1: first use generates and stores a key; a later use loads the same key")
-    void row1() throws Exception {
+    @DisplayName("first use generates and stores a key; a later use loads the same key")
+    void firstUseGeneratesAndStoresAKeyALaterUseLoadsTheSameKey() throws Exception {
         WebIdentity first = identity("payments", null);
         RSAKey published = (RSAKey) first.publicJwks().getKeys().get(0);
         Path file = dir.resolve("payments.pem");
@@ -68,8 +65,8 @@ class WebIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: an explicit key id wins, else a sanitized server name, else a generated id")
-    void row2() {
+    @DisplayName("an explicit key id wins, else a sanitized server name, else a generated id")
+    void anExplicitKeyIdWinsElseASanitizedServerNameElseAGeneratedId() {
         assertThat(WebIdentity.builder()
                         .keyId("explicit")
                         .serverName("Ignored Name")
@@ -89,8 +86,8 @@ class WebIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 3 and 4: an exchange carries a jwt-bearer assertion with the specified claims and no Basic")
-    void rows3and4() throws Exception {
+    @DisplayName("an exchange carries a jwt-bearer assertion with the specified claims and no Basic")
+    void anExchangeCarriesAJwtBearerAssertionWithTheSpecifiedClaimsAndNoBasic() throws Exception {
         TestClock clock = TestClock.start();
         WebIdentity identity = WebIdentity.builder()
                 .keyId("kid-1")
@@ -118,15 +115,15 @@ class WebIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: client authentication contributes no Basic header")
-    void row5() {
+    @DisplayName("client authentication contributes no Basic header")
+    void clientAuthenticationContributesNoBasicHeader() {
         ClientAuthentication auth = identity("kid", "my-client").authenticate(ZONE, TOKEN_ENDPOINT);
         assertThat(auth.headers()).isEmpty();
     }
 
     @Test
-    @DisplayName("row 6: the public key set holds the signing key, without private material")
-    void row6() {
+    @DisplayName("the public key set holds the signing key, without private material")
+    void thePublicKeySetHoldsTheSigningKeyWithoutPrivateMaterial() {
         WebIdentity identity = identity("kid-6", "my-client");
         RSAKey key = (RSAKey) identity.publicJwks().getKeys().get(0);
         assertThat(key.getKeyID()).isEqualTo("kid-6");
@@ -137,8 +134,8 @@ class WebIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 7: client authentication for the device endpoint signs aud = that endpoint, form fields only")
-    void row7() throws Exception {
+    @DisplayName("client authentication for the device endpoint signs aud = that endpoint, form fields only")
+    void clientAuthenticationForTheDeviceEndpointSignsAudThatEndpointFormFieldsOnly() throws Exception {
         WebIdentity identity = identity("kid-7", "my-client");
         ClientAuthentication auth = identity.authenticate(ZONE, DEVICE_ENDPOINT);
 
@@ -152,8 +149,8 @@ class WebIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8: client authentication without a client id is a configuration error and signs nothing")
-    void row8() {
+    @DisplayName("client authentication without a client id is a configuration error and signs nothing")
+    void clientAuthenticationWithoutAClientIdIsAConfigurationErrorAndSignsNothing() {
         CountingStorage storage = new CountingStorage();
         WebIdentity identity =
                 WebIdentity.builder().keyId("kid-8").storage(storage).build();
@@ -163,8 +160,8 @@ class WebIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 9: the assertion's aud is the endpoint URL, whatever the zone")
-    void row9() throws Exception {
+    @DisplayName("the assertion's aud is the endpoint URL, whatever the zone")
+    void theAssertionSAudIsTheEndpointURLWhateverTheZone() throws Exception {
         WebIdentity identity = identity("kid-9", "my-client");
         URI other = URI.create("https://zone.example/somewhere/else");
         Map<String, Object> claims =
@@ -173,8 +170,8 @@ class WebIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("row 10: an exchange with a resource client id signs it as iss and sub")
-    void row10() throws Exception {
+    @DisplayName("an exchange with a resource client id signs it as iss and sub")
+    void anExchangeWithAResourceClientIdSignsItAsIssAndSub() throws Exception {
         WebIdentity identity = identity("kid-10", "my-client");
         TokenExchangeRequest request = identity.prepareTokenExchangeRequest(
                 new TokenExchangeContext("subject", null, ZONE, "resource-client", TOKEN_ENDPOINT));
@@ -251,7 +248,7 @@ class WebIdentityConformanceTest {
     }
 
     @Test
-    @DisplayName("device row 22: one flow signs a fresh assertion per request, audienced to each endpoint")
+    @DisplayName("one flow signs a fresh assertion per request, audienced to each endpoint")
     void deviceFlow() throws Exception {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond(

@@ -40,7 +40,7 @@ environment variables.
   [keycardai/templates](https://github.com/keycardai/templates) runs the starter against a real zone in that
   repo's Template Eval.
 
-## FRAMEWORK-INTEGRATIONS checklist
+## How the starter integrates with Spring
 
 | Check | How the starter meets it |
 | --- | --- |

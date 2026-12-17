@@ -7,7 +7,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Declares the downstream resources a Spring MVC handler needs (grant-decorator.md). Before the
+ * Declares the downstream resources a Spring MVC handler needs. Before the
  * handler runs, the caller's verified token is exchanged (RFC 8693) for one token per resource,
  * and the results land in an {@link ai.keycard.oauth.AccessContext} the handler takes as a
  * parameter.

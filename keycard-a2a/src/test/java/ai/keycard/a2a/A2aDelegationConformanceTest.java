@@ -31,7 +31,6 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** a2a-delegation.md (spec-version 3), Unit Tests table. */
 class A2aDelegationConformanceTest {
 
     private static final int MIB = 1024 * 1024;
@@ -40,8 +39,8 @@ class A2aDelegationConformanceTest {
             + "\"role\":\"ROLE_AGENT\",\"parts\":[{\"text\":\"hi from B\"}],\"messageId\":\"m-2\"}}}";
 
     @Test
-    @DisplayName("row 1: a healthy agent's card is returned and cached; a second lookup is served from cache")
-    void row1() {
+    @DisplayName("a healthy agent's card is returned and cached; a second lookup is served from cache")
+    void aHealthyAgentSCardIsReturnedAndCachedASecondLookupIsServedFromCache() {
         try (StubZone agent = agent("{\"name\":\"Agent B\"}")) {
             TestClock clock = TestClock.start();
             ServiceDiscovery discovery = ServiceDiscovery.builder().clock(clock).build();
@@ -63,8 +62,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: a card missing name is a discovery error")
-    void row2() {
+    @DisplayName("a card missing name is a discovery error")
+    void aCardMissingNameIsADiscoveryError() {
         try (StubZone agent = agent("{\"description\":\"no name\"}")) {
             assertThatThrownBy(() -> ServiceDiscovery.create().getCard(agent.issuer()))
                     .isInstanceOf(A2aDiscoveryException.class)
@@ -80,8 +79,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: the user token is exchanged for a target-scoped token and the agent is invoked with it")
-    void row3() {
+    @DisplayName("the user token is exchanged for a target-scoped token and the agent is invoked with it")
+    void theUserTokenIsExchangedForATargetScopedTokenAndTheAgentIsInvokedWithIt() {
         try (StubZone zone = zone();
                 StubZone agent = agent("{\"name\":\"Agent B\"}")) {
             agent.respond("POST", A2aProtocol.JSONRPC_PATH, 200, REPLY);
@@ -103,8 +102,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: a rejected exchange surfaces the OAuth error and the agent is not invoked")
-    void row4() {
+    @DisplayName("a rejected exchange surfaces the OAuth error and the agent is not invoked")
+    void aRejectedExchangeSurfacesTheOAuthErrorAndTheAgentIsNotInvoked() {
         try (StubZone zone = StubZone.start().serveDiscovery();
                 StubZone agent = agent("{\"name\":\"Agent B\"}")) {
             zone.respond("POST", StubZone.TOKEN_PATH, 400, "{\"error\":\"invalid_target\"}");
@@ -118,8 +117,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: a JSON-RPC error from the target is an invocation error")
-    void row5() {
+    @DisplayName("a JSON-RPC error from the target is an invocation error")
+    void aJSONRPCErrorFromTheTargetIsAnInvocationError() {
         try (StubZone zone = zone();
                 StubZone agent = agent("{\"name\":\"Agent B\"}")) {
             agent.respond(
@@ -145,9 +144,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName(
-            "row 6: the default generation sends SendMessage under A2A-Version 1.0 with ROLE_USER and untagged parts")
-    void row6() throws Exception {
+    @DisplayName("the default generation sends SendMessage under A2A-Version 1.0 with ROLE_USER and untagged parts")
+    void theDefaultGenerationSendsSendMessageUnderA2AVersion10WithROLEUSERAndUntaggedParts() throws Exception {
         try (StubZone zone = zone();
                 StubZone agent = agent("{\"name\":\"Agent B\"}")) {
             agent.respond("POST", A2aProtocol.JSONRPC_PATH, 200, REPLY);
@@ -169,8 +167,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 7: the 0.3 opt-in switches the whole envelope; an unknown generation fails at construction")
-    void row7() throws Exception {
+    @DisplayName("the 0.3 opt-in switches the whole envelope; an unknown generation fails at construction")
+    void theOptInSwitchesTheWholeEnvelopeAnUnknownGenerationFailsAtConstruction() throws Exception {
         try (StubZone zone = zone();
                 StubZone agent = agent("{\"name\":\"Agent B\"}")) {
             agent.respond("POST", A2aProtocol.JSONRPC_PATH, 200, REPLY);
@@ -198,8 +196,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8: a card advertising JSONRPC interfaces is called at the one matching the client's version")
-    void row8() {
+    @DisplayName("a card advertising JSONRPC interfaces is called at the one matching the client's version")
+    void aCardAdvertisingJSONRPCInterfacesIsCalledAtTheOneMatchingTheClientSVersion() {
         try (StubZone zone = zone();
                 StubZone agent = StubZone.start()) {
             String card = "{\"name\":\"Agent B\",\"supportedInterfaces\":["
@@ -245,8 +243,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 9: default discovery and invocation accept decoded peer replies larger than 1 MiB")
-    void row9() {
+    @DisplayName("default discovery and invocation accept decoded peer replies larger than 1 MiB")
+    void defaultDiscoveryAndInvocationAcceptDecodedPeerRepliesLargerThanMiB() {
         String padding = " ".repeat(MIB);
         try (StubZone zone = zone();
                 StubZone agent = agent(CARD + padding)) {
@@ -257,8 +255,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 10: a gzip reply stops at the decoded peer limit")
-    void row10() throws IOException {
+    @DisplayName("a gzip reply stops at the decoded peer limit")
+    void aGzipReplyStopsAtTheDecodedPeerLimit() throws IOException {
         byte[] card = gzip(CARD, 2048);
         byte[] reply = gzip(REPLY, 2048);
         assertThat(card.length).isLessThan(512);
@@ -288,8 +286,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 10a: overflow preserves HTTP status and successful invocations are not retryable")
-    void row10a() {
+    @DisplayName("overflow preserves HTTP status and successful invocations are not retryable")
+    void overflowPreservesHTTPStatusAndSuccessfulInvocationsAreNotRetryable() {
         String padding = " ".repeat(1024);
         try (StubZone zone = zone();
                 StubZone agent = agent(CARD)) {
@@ -317,8 +315,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 11: a custom peer limit can lower or raise the default")
-    void row11() throws IOException {
+    @DisplayName("a custom peer limit can lower or raise the default")
+    void aCustomPeerLimitCanLowerOrRaiseTheDefault() throws IOException {
         String padding = " ".repeat(512);
         try (StubZone zone = zone();
                 StubZone agent = agent(CARD + padding)) {
@@ -404,8 +402,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 11: changing the peer limit does not change the token exchange cap")
-    void row11TokenExchange() {
+    @DisplayName("changing the peer limit does not change the token exchange cap")
+    void changingThePeerLimitDoesNotChangeTheTokenExchangeCap() {
         try (StubZone zone = zone();
                 StubZone agent = agent(CARD)) {
             zone.respond("POST", StubZone.TOKEN_PATH, 200, "{\"access_token\":\"token-for-b\"}" + " ".repeat(MIB));
@@ -456,8 +454,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 16: 307 and 302 redirects to untrusted origins receive no request")
-    void row16() {
+    @DisplayName("307 and 302 redirects to untrusted origins receive no request")
+    void andRedirectsToUntrustedOriginsReceiveNoRequest() {
         for (int status : List.of(307, 302)) {
             try (StubZone zone = zone();
                     StubZone agent = agent(CARD);
@@ -476,8 +474,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 16: refuses an untrusted redirect before reading its oversized body")
-    void row16OversizedRedirect() {
+    @DisplayName("refuses an untrusted redirect before reading its oversized body")
+    void refusesAnUntrustedRedirectBeforeReadingItsOversizedBody() {
         try (StubZone zone = zone();
                 StubZone agent = agent(CARD);
                 StubZone other = StubZone.start()) {
@@ -493,8 +491,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 16: a redirect-following JDK client is rejected before use")
-    void row16RejectsRedirectFollowingJdkClient() {
+    @DisplayName("a redirect-following JDK client is rejected before use")
+    void aRedirectFollowingJDKClientIsRejectedBeforeUse() {
         for (HttpClient.Redirect policy : List.of(HttpClient.Redirect.ALWAYS, HttpClient.Redirect.NORMAL)) {
             HttpClient httpClient =
                     HttpClient.newBuilder().followRedirects(policy).build();
@@ -509,7 +507,7 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12c: A2A JDK client options require redirects to be disabled")
+    @DisplayName("A2A JDK client options require redirects to be disabled")
     void requiresRedirectsDisabled() {
         HttpClient noRedirects = HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.NEVER)
@@ -528,8 +526,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 17: a relative same-origin redirect returns an invocation error")
-    void row17() {
+    @DisplayName("a relative same-origin redirect returns an invocation error")
+    void aRelativeSameOriginRedirectReturnsAnInvocationError() {
         try (StubZone zone = zone();
                 StubZone agent = agent(CARD)) {
             redirect(agent, 307, "/next");
@@ -540,8 +538,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 18: an allowlisted cross-origin redirect returns an invocation error")
-    void row18() {
+    @DisplayName("an allowlisted cross-origin redirect returns an invocation error")
+    void anAllowlistedCrossOriginRedirectReturnsAnInvocationError() {
         try (StubZone zone = zone();
                 StubZone agent = agent(CARD);
                 StubZone other = StubZone.start()) {
@@ -555,8 +553,8 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 19: an HTTPS to HTTP redirect is a disallowed origin change")
-    void row19() {
+    @DisplayName("an HTTPS to HTTP redirect is a disallowed origin change")
+    void anHTTPSToHTTPRedirectIsADisallowedOriginChange() {
         try (StubZone zone = zone()) {
             URI target = URI.create("https://agent.example");
             URI redirect = URI.create("http://agent.example/a2a/jsonrpc");

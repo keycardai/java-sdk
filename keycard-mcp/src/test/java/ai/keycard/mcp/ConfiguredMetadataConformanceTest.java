@@ -52,7 +52,7 @@ class ConfiguredMetadataConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 1, 7 and 9: each resource publishes its configured identifier not the servlet origin")
+    @DisplayName("each resource publishes its configured identifier not the servlet origin")
     void exactDocuments() throws Exception {
         try (TestServer server = new TestServer()
                 .servlet(METADATA, provider(ORIGIN).protectedResourceMetadata().build())
@@ -66,7 +66,7 @@ class ConfiguredMetadataConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 4a, 4b, 9a and integration 2: discover and proxy only the configured zone issuers")
+    @DisplayName("discover and proxy only the configured zone issuers")
     void zonalDiscovery() throws Exception {
         List<URI> fetched = new CopyOnWriteArrayList<>();
         ProtectedResourceMetadataServlet metadata = ProtectedResourceMetadataServlet.builder(BASE)
@@ -104,7 +104,7 @@ class ConfiguredMetadataConformanceTest {
     }
 
     @Test
-    @DisplayName("row 9c: one shared document advertises every configured issuer")
+    @DisplayName("one shared document advertises every configured issuer")
     void sharedDocument() throws Exception {
         ProtectedResourceMetadataServlet metadata = ProtectedResourceMetadataServlet.builder(BASE)
                 .resourceIdentifiersByZone(Map.of("a", RESOURCE, "b", RESOURCE))
@@ -118,7 +118,7 @@ class ConfiguredMetadataConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 8 and 8a: verifier-only modes leave AS metadata and JWKS available")
+    @DisplayName("verifier-only modes leave AS metadata and JWKS available")
     void verifierOnly() {
         for (ProtectedResourceMetadataServlet metadata : List.of(
                 ProtectedResourceMetadataServlet.builder(BASE)
@@ -146,7 +146,7 @@ class ConfiguredMetadataConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 8b, 9b and 9d: conflicting standalone modes fail before routing")
+    @DisplayName("conflicting standalone modes fail before routing")
     void invalidMetadataOptions() {
         List<ProtectedResourceMetadataServlet.Builder> invalid = List.of(
                 ProtectedResourceMetadataServlet.builder(BASE)
@@ -174,7 +174,7 @@ class ConfiguredMetadataConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8c and bearer rows 7, 14: one legacy warning per configuration")
+    @DisplayName("one legacy warning per configuration")
     void legacyWarning() throws Exception {
         List<String> warnings = new ArrayList<>();
         Logger logger = Logger.getLogger(ResourceBinding.class.getName());
@@ -224,7 +224,7 @@ class ConfiguredMetadataConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 10 and 10a: mounted servlet requires explicit forwarding or root registration")
+    @DisplayName("mounted servlet requires explicit forwarding or root registration")
     void mountValidation() throws Exception {
         String path = METADATA + "/app/mcp";
         var metadata = provider(ORIGIN + "/app/mcp").protectedResourceMetadata();
