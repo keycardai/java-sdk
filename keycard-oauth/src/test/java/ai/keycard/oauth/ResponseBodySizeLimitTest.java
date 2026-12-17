@@ -189,8 +189,7 @@ class ResponseBodySizeLimitTest {
     }
 
     @Test
-    @DisplayName(
-            "JWKS discovery overflow maps to JwksException.Discovery and fetch overflow to JwksException.Fetch")
+    @DisplayName("JWKS discovery overflow maps to JwksException.Discovery and fetch overflow to JwksException.Fetch")
     void jwksDiscoveryOverflowMapsToJwksExceptionDiscoveryAndFetchOverflowToJwksExceptionFetch() throws Exception {
         AtomicBoolean failDiscovery = new AtomicBoolean(true);
         HttpServer server = startServer();

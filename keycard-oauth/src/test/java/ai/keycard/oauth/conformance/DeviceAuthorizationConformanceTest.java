@@ -261,8 +261,7 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName(
-            "poll once sends the device_code grant with the same client authentication and no resource or scope")
+    @DisplayName("poll once sends the device_code grant with the same client authentication and no resource or scope")
     void pollOnceSendsTheDeviceCodeGrantWithTheSameClientAuthenticationAndNoResourceOrScope() {
         try (StubZone zone = zone()) {
             zone.respond("POST", StubZone.TOKEN_PATH, 200, TOKEN);
@@ -597,8 +596,7 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName(
-            "interrupted while a poll is in flight, the loop throws InterruptedException and sends nothing more")
+    @DisplayName("interrupted while a poll is in flight, the loop throws InterruptedException and sends nothing more")
     void interruptedWhileAPollIsInFlightTheLoopThrowsInterruptedExceptionAndSendsNothingMore() throws Exception {
         try (StubZone zone = zone()) {
             CountDownLatch arrived = new CountDownLatch(1);

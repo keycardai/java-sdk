@@ -548,8 +548,8 @@ overload.
 - 164 tests, including access context and multi-zone verification against two stub zones with separate keys.
 - Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - feat(oauth): JWT signing and verification, and JWKS caching
-- SDK-46. Includes the JWKS cooldown (SDK-93). Includes the JWKS cooldown (SDK-93).
-- - JwtVerifier runs fail-closed checks in this order: structure, alg
+- SDK-46. Includes the JWKS cooldown (SDK-93).
+- JwtVerifier runs fail-closed checks in this order: structure, alg
   allowlist (RS256 default, ES256 available, none always rejected),
   trusted issuer, the RFC 9068 claim set, exp and nbf with zero default
   skew, audience, kid, then key resolution and the signature. An

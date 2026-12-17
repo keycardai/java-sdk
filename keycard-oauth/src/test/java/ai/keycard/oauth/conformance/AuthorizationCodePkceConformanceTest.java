@@ -502,8 +502,7 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName(
-            "authorize sends caller scopes or preserves endpoint scope, and sign-in reports granted scopes")
+    @DisplayName("authorize sends caller scopes or preserves endpoint scope, and sign-in reports granted scopes")
     void authorizeSendsCallerScopesOrPreservesEndpointScopeAndSignInReportsGrantedScopes() {
         record Request(List<String> scopes, String endpointQuery, List<String> expectedScope) {}
         for (Request request : List.of(

@@ -515,7 +515,8 @@ class JwksCachingConformanceTest {
     @ParameterizedTest(name = "{0} first")
     @MethodSource("unusableEntries")
     @DisplayName("an unusable key listed first does not hide an RSA key with the same kid")
-    void anUnusableKeyListedFirstDoesNotHideAnRSAKeyWithTheSameKid(String description, Map<String, Object> unusable) throws Exception {
+    void anUnusableKeyListedFirstDoesNotHideAnRSAKeyWithTheSameKid(String description, Map<String, Object> unusable)
+            throws Exception {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             String jwks = JSONObjectUtils.toJSONString(
                     Map.of("keys", List.of(unusable, k1.toPublicJWK().toJSONObject())));

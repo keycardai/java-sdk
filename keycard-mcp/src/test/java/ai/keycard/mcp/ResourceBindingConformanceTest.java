@@ -102,8 +102,7 @@ class ResourceBindingConformanceTest {
     }
 
     @Test
-    @DisplayName(
-            "unrestricted, URN and out-of-binding scope denial")
+    @DisplayName("unrestricted, URN and out-of-binding scope denial")
     void verifyWithoutDiscovery() {
         try (StubZone zone = TestServer.zone();
                 TestServer unrestricted = protect(RequireBearerAuthFilter.builder(AuthProvider.builder(zone.issuer())

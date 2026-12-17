@@ -144,8 +144,7 @@ class A2aDelegationConformanceTest {
     }
 
     @Test
-    @DisplayName(
-            "the default generation sends SendMessage under A2A-Version 1.0 with ROLE_USER and untagged parts")
+    @DisplayName("the default generation sends SendMessage under A2A-Version 1.0 with ROLE_USER and untagged parts")
     void theDefaultGenerationSendsSendMessageUnderA2AVersion10WithROLEUSERAndUntaggedParts() throws Exception {
         try (StubZone zone = zone();
                 StubZone agent = agent("{\"name\":\"Agent B\"}")) {

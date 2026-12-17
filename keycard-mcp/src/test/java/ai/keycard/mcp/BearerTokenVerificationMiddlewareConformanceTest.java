@@ -171,8 +171,7 @@ class BearerTokenVerificationMiddlewareConformanceTest {
     }
 
     @Test
-    @DisplayName(
-            "no audience warns once and accepts any resource; an audience doesn't warn and rejects others")
+    @DisplayName("no audience warns once and accepts any resource; an audience doesn't warn and rejects others")
     void noAudienceWarnsOnceAndAcceptsAnyResourceAnAudienceDoesnTWarnAndRejectsOthers() {
         List<LogRecord> warnings = new ArrayList<>();
         Logger logger = Logger.getLogger(TokenVerifier.class.getName());

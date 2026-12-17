@@ -188,7 +188,8 @@ class TokenRevocationConformanceTest {
         "503,invalid_client,true"
     })
     @DisplayName("OAuth errors preserve status, code and description and follow base retryability")
-    void oauthErrorsPreserveStatusCodeAndDescriptionAndFollowBaseRetryability(int status, String code, boolean retryable) {
+    void oauthErrorsPreserveStatusCodeAndDescriptionAndFollowBaseRetryability(
+            int status, String code, boolean retryable) {
         try (StubZone zone = zone()) {
             zone.respond("POST", REVOKE_PATH, status, errorBody(code, "server explanation"));
 
