@@ -29,10 +29,10 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** base.md (spec-version 22), Unit Tests table. */
 class AuthorizationServerRedirectsConformanceTest {
@@ -88,11 +88,12 @@ class AuthorizationServerRedirectsConformanceTest {
                         client -> UserInfoClient.builder(ISSUER).httpClient(client)));
     }
 
-    @Test
+    @ParameterizedTest(name = "invalid gzip body: {0}")
+    @ValueSource(booleans = {false, true})
     @DisplayName("row 12c: discovery reports HTTP 302 without following the HTTPS location")
-    void discoveryReturnsRedirectError() {
+    void discoveryReturnsRedirectError(boolean invalidGzipBody) {
         try (StubZone zone = StubZone.start()) {
-            zone.respond("GET", StubZone.DISCOVERY_PATH, redirect(zone));
+            zone.respond("GET", StubZone.DISCOVERY_PATH, redirect(zone, invalidGzipBody));
             AuthorizationServerDiscovery discovery = AuthorizationServerDiscovery.builder()
                     .httpClient(client(HttpClient.Redirect.NEVER))
                     .build();
@@ -104,11 +105,12 @@ class AuthorizationServerRedirectsConformanceTest {
         }
     }
 
-    @Test
+    @ParameterizedTest(name = "invalid gzip body: {0}")
+    @ValueSource(booleans = {false, true})
     @DisplayName("row 12c: a token request reports HTTP 302 without following the HTTPS location")
-    void tokenReturnsRedirectError() {
+    void tokenReturnsRedirectError(boolean invalidGzipBody) {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
-            zone.respond("POST", StubZone.TOKEN_PATH, redirect(zone));
+            zone.respond("POST", StubZone.TOKEN_PATH, redirect(zone, invalidGzipBody));
             ClientCredentialsClient credentials = ClientCredentialsClient.builder(zone.issuer())
                     .credential(ClientSecret.of("client", "secret"))
                     .build();
@@ -120,11 +122,12 @@ class AuthorizationServerRedirectsConformanceTest {
         }
     }
 
-    @Test
+    @ParameterizedTest(name = "invalid gzip body: {0}")
+    @ValueSource(booleans = {false, true})
     @DisplayName("row 12c: a JWKS request preserves the HTTP 302 error without following the HTTPS location")
-    void jwksPreservesRedirectError() {
+    void jwksPreservesRedirectError(boolean invalidGzipBody) {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
-            zone.respond("GET", StubZone.JWKS_PATH, redirect(zone));
+            zone.respond("GET", StubZone.JWKS_PATH, redirect(zone, invalidGzipBody));
             JwksKeyring keyring = JwksKeyring.builder().build();
             assertThatThrownBy(() -> keyring.resolve(zone.issuer(), "kid"))
                     .isInstanceOf(JwksException.Fetch.class)
@@ -144,8 +147,11 @@ class AuthorizationServerRedirectsConformanceTest {
         return HttpClient.newBuilder().followRedirects(policy).build();
     }
 
-    private static StubResponse redirect(StubZone zone) {
-        return new StubResponse(
-                302, Map.of("Location", "https://" + zone.issuer().getAuthority() + TARGET), "");
+    private static StubResponse redirect(StubZone zone, boolean invalidGzipBody) {
+        String location = "https://" + zone.issuer().getAuthority() + TARGET;
+        if (invalidGzipBody) {
+            return new StubResponse(302, Map.of("Location", location, "Content-Encoding", "gzip"), "not gzip");
+        }
+        return new StubResponse(302, Map.of("Location", location), "");
     }
 }
