@@ -17,11 +17,11 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** base.md (spec-version 19), Retryability. */
+/** base.md (spec-version 5), Retryability. */
 class BaseRetryabilityConformanceTest {
 
     @Test
-    @DisplayName("token exchange row 15: the permanent OAuth error code table is exported and immutable")
+    @DisplayName("the permanent OAuth error code table is exported and immutable")
     void permanentSet() {
         assertThat(OAuthErrorCodes.PERMANENT)
                 .containsExactlyInAnyOrder(
@@ -29,7 +29,8 @@ class BaseRetryabilityConformanceTest {
                         "expired_token",
                         "insufficient_authorization",
                         "invalid_client",
-                        "invalid_grant");
+                        "invalid_grant",
+                        "unsupported_token_type");
         assertThatThrownBy(() -> OAuthErrorCodes.PERMANENT.add("invalid_grant"))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
@@ -61,6 +62,7 @@ class BaseRetryabilityConformanceTest {
                 "insufficient_authorization",
                 "invalid_client",
                 "invalid_grant",
+                "unsupported_token_type",
                 "server_error",
                 "slow_down",
                 "authorization_pending");

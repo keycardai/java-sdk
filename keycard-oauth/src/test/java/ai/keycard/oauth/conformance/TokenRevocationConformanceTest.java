@@ -170,9 +170,11 @@ class TokenRevocationConformanceTest {
     @CsvSource({
         "401,invalid_client,false",
         "400,invalid_grant,false",
-        "400,unsupported_token_type,true",
+        "400,unsupported_token_type,false",
         "429,invalid_client,true",
-        "503,invalid_client,true"
+        "503,invalid_client,true",
+        "429,unsupported_token_type,true",
+        "503,unsupported_token_type,true"
     })
     @DisplayName("row 7: OAuth errors preserve status, code and description and follow base retryability")
     void row7(int status, String code, boolean retryable) {
@@ -279,13 +281,13 @@ class TokenRevocationConformanceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"invalid_grant,false", "unsupported_token_type,true"})
-    @DisplayName("row 12: invalid_grant and unsupported_token_type follow base retryability")
-    void row12(String code, boolean retryable) {
+    @ValueSource(strings = {"invalid_grant", "unsupported_token_type"})
+    @DisplayName("invalid_grant and unsupported_token_type on HTTP 400 are not retryable")
+    void row12(String code) {
         try (StubZone zone = zone()) {
             zone.respond("POST", REVOKE_PATH, 400, errorBody(code, "denied"));
 
-            assertOAuthError(publicClient(zone), "token", 400, code, "denied", retryable);
+            assertOAuthError(publicClient(zone), "token", 400, code, "denied", false);
         }
     }
 
@@ -506,7 +508,7 @@ class TokenRevocationConformanceTest {
 
     private static void assertUnsupportedToken(StubZone zone, String token, String description) {
         zone.respond("POST", REVOKE_PATH, 400, errorBody("unsupported_token_type", description));
-        assertOAuthError(publicClient(zone), token, 400, "unsupported_token_type", description, true);
+        assertOAuthError(publicClient(zone), token, 400, "unsupported_token_type", description, false);
         assertThat(onlyRevocationRequest(zone).formParams().get("token")).containsExactly(token);
     }
 

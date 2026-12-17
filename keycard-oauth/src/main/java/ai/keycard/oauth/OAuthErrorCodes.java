@@ -27,9 +27,17 @@ public final class OAuthErrorCodes {
     /** The grant or token is invalid, expired, revoked, or was issued to another client. */
     public static final String INVALID_GRANT = "invalid_grant";
 
+    /** The server does not support revoking the presented type of token (RFC 7009). */
+    public static final String UNSUPPORTED_TOKEN_TYPE = "unsupported_token_type";
+
     /** The denials no retry can change. Every other OAuth error code is retryable. */
-    public static final Set<String> PERMANENT =
-            Set.of(ACCESS_DENIED, EXPIRED_TOKEN, INSUFFICIENT_AUTHORIZATION, INVALID_CLIENT, INVALID_GRANT);
+    public static final Set<String> PERMANENT = Set.of(
+            ACCESS_DENIED,
+            EXPIRED_TOKEN,
+            INSUFFICIENT_AUTHORIZATION,
+            INVALID_CLIENT,
+            INVALID_GRANT,
+            UNSUPPORTED_TOKEN_TYPE);
 
     private OAuthErrorCodes() {}
 

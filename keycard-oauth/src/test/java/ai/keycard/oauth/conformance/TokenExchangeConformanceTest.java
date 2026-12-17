@@ -652,8 +652,8 @@ class TokenExchangeConformanceTest {
     }
 
     @Test
-    @DisplayName("base row 7: invalid_grant preserves status and is not retried")
-    void baseRow7() {
+    @DisplayName("invalid_grant preserves status and is not retried")
+    void invalidGrantPreservesStatusAndIsNotRetried() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             for (int status : List.of(400, 429, 503)) {
                 zone.respond("POST", StubZone.TOKEN_PATH, status, "{\"error\":\"invalid_grant\"}");
