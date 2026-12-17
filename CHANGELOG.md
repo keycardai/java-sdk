@@ -1,3 +1,6 @@
+## v0.19.0 (2026-12-17)
+- feat(oauth): add AgentTokenSource and ResourceTransport (SDK-98) (#68)
+
 ## v0.18.1 (2026-12-17)
 - fix(oauth): preserve status on authorization-server redirects (SDK-260) (#88)
 
