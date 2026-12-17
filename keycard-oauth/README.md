@@ -46,6 +46,32 @@ segment, and a redirect to another origin from a request with the credential. Ea
 anything. If you send them yourself, check every redirect hop with
 `TokenPresentation.defaultAllowRedirect(from, to)` or a stricter rule.
 
+## Get tokens from the local Keycard agent
+
+A process running under `keycard run`, or beside a `keycard agent` daemon, can get a token for a
+resource with no application credential. The agent mints it with the developer's own session and
+asks a human to approve each new request:
+
+```java
+AgentTokenSource source = AgentTokenSource.builder().workload("incident-digest").build();
+TokenResponse token = source.resourceToken("https://api.github.com", List.of("repo"));
+```
+
+The source finds the agent through `KEYCARD_SOCKET`, which `keycard run` sets, or the daemon's
+default socket, and sets no timeout: the first request for an approval waits for the human, so
+interrupt the thread to stop waiting. A refusal is an `AgentException`; branch on it with
+`AgentException.isDeclined(e)` and the other predicates.
+
+`ResourceTransport` is a `KeycardHttpTransport` that sets the source's token on every request to
+one resource's origin, and sends requests to any other origin unchanged:
+
+```java
+KeycardHttpTransport github = ResourceTransport.builder()
+        .source(source)
+        .resource("https://api.github.com")
+        .build();
+```
+
 ## Credentials
 
 | Credential | Use it when |

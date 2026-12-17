@@ -17,7 +17,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Without an explicit path, the path comes from the first set environment variable among
  * {@link #DISCOVERY_VARIABLES}, after {@link Builder#envVarName(String)} when given. This
- * discovery is the only environment access in the SDK outside {@code CredentialDiscovery}.
+ * discovery is the only environment access in the SDK outside {@code CredentialDiscovery} and
+ * {@link AgentTokenSource}'s socket resolution.
  *
  * <pre>{@code
  * FileTokenSource source = FileTokenSource.builder().build();                     // discover
