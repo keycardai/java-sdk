@@ -54,13 +54,13 @@
 
 
 - feat(mcp,spring): token introspection in the bearer middleware (#46)
-- Adds opt-in introspection to RequireBearerAuthFilter and the Spring Boot starter (keycard.introspect) (SDK-97, ID-882).
+- Adds opt-in introspection to RequireBearerAuthFilter and the Spring Boot starter (keycard.introspect) per bearer-token-verification-middleware spec-version 8 (spec#101, SDK-97, ID-882).
 
 ## v0.9.0 (2026-11-26)
 
 
 - feat(oauth): add token introspection (SDK-160) (#44)
-- Adds TokenIntrospectionClient, and types introspection_endpoint and introspection_endpoint_auth_methods_supported on AuthorizationServerMetadata.
+- Adds TokenIntrospectionClient per keycard-sdk-spec token-introspection v1 (spec#100), and types introspection_endpoint and introspection_endpoint_auth_methods_supported on AuthorizationServerMetadata.
 
 ## v0.8.1 (2026-11-26)
 
@@ -68,7 +68,7 @@
 - fix(oauth): attach KEYCARD_CLIENT_ID to a discovered web identity credential (#41)
 - * fix(oauth): attach KEYCARD_CLIENT_ID to a discovered web identity credential
 - Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
-- * docs: update credential discovery conformance counts
+- * docs: update credential discovery conformance counts for rows 23 and 24
 - Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
 - ---------
 - Co-authored-by: devin-ai-keycard <devin-ai@keycard.ai>
@@ -278,6 +278,8 @@ rejects a WorkloadIdentity without a client id with a
 ConfigurationException, so no request is sent, discovery included, and
 the source is not called. ClientCredentialsClient and token exchange do
 not check.
+- Workload Identity spec-version 4 (rows 4d, 4e), Authorization Code with
+PKCE spec-version 8 (row 34), Device Authorization spec-version 5 (row 34).
 - Refs SDK-122
 - Co-authored-by: Larry Osakwe <23560354+Larry-Osakwe@users.noreply.github.com>
 
@@ -334,7 +336,7 @@ would refuse permitAll paths and break chains that also use httpBasic().
   Spring decoder, so a challenge never names the expected issuer or
   audiences.
 - RequireBearerAuthFilter.build() refuses a multi-zone verifier without a
-  zone resolver and fails closed when it cannot select a zone.
+  zone resolver, per the multi-zone spec's fail-closed inbound rule.
 - The bearer filter recognizes a request it already verified and only
   checks its own scopes; the grant filter exchanges only resources not
   already in the AccessContext. The README and example map both to
@@ -409,7 +411,8 @@ metadata errors are never retryable.
 or WebIdentity from the canonical KEYCARD_* variables and fails with a
 typed CredentialDiscoveryException (absent, ambiguous, incomplete,
 unknown_type, not_satisfiable) instead of guessing.
-- Tests cover credential discovery, registration, and device authorization with WebIdentity.
+- Ports the three Testing tables, plus device row 22 with the real
+WebIdentity.
 - Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - feat(spring): Spring AI MCP example; skip CSRF on cookie-less requests
 - examples/mcp-server-spring-ai runs a Spring AI 2.0 WebMVC MCP server
@@ -418,8 +421,8 @@ Security's verified Jwt to tool handlers, and the downstream tool
 exchanges through the starter's AuthProvider. bin/selftest (in CI)
 drives it with the MCP SDK client against a stub zone; bin/live-e2e
 passed against the sandbox zone (ledger token with the engine in act,
-invalid_target for an unregistered resource). The README describes how the
-starter integrates with Spring.
+invalid_target for an unregistered resource). The README walks the
+FRAMEWORK-INTEGRATIONS checklist.
 - The example caught a starter bug: Spring's CSRF filter answered an
 unauthenticated POST with 403 before the bearer entry point could send
 the 401 challenge. KeycardResourceServer now tells an existing CSRF
@@ -482,7 +485,7 @@ version, not only Gradle ones.
 - AuthProvider holds the zone and application credential, builds the
 inbound TokenVerifier, and hands out GrantFilter instances that
 exchange the verified caller's token for one token per resource before
-the handler runs. Tests cover fail-fast
+the handler runs. Ports the grant-decorator Unit Tests table: fail-fast
 401 without a verified token, per-resource errors recorded on the
 AccessContext, stacked grants merged, substitute-user impersonation via
 withUserIdentifier, and request scopes per grant or per resource.
@@ -492,14 +495,16 @@ ClientSecret.zones() and a scoped TokenExchangeClient.exchangeToken
 overload.
 - Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - feat(oauth): authorization code with PKCE, refresh and UserInfo
-- SDK-47.
+- SDK-47. Ported from authorization-code-pkce.md (spec-version 4, with
+the credential refresh from base spec-version 5) and userinfo.md at
+keycard-sdk-spec 16cbef2.
 - - Pkce: 43-character S256 verifiers from SecureRandom, plain allowed,
   toString never prints the verifier.
 - AuthorizationCodeClient: buildAuthorizeUrl (one resource parameter
   per entry), exchangeCode, the web-app begin and complete pair (CSRF
   state compared in constant time, callback errors and a missing code
   rejected before any token request), refresh (invalid_grant treated
-  as permanent there), and a loopback
+  as permanent there, as the spec requires), and a loopback
   authenticate on 127.0.0.1 with an injectable BrowserOpener and an
   InteractionTimeoutException. Public, confidential (Basic) or
   credential client authentication; a credential with a client id or
@@ -508,10 +513,15 @@ overload.
   invalid_token, no userinfo_endpoint a configuration error before any
   request, application/jwt refused by name.
 - StubZone now advertises authorization and userinfo endpoints.
-- 208 tests, including authorization code, UserInfo, and a loopback round trip with a simulated browser.
+- 208 tests: authorization-code rows 1 to 16 (row 13 has no Java
+counterpart), userinfo rows 1 to 6, and the loopback round trip with a
+simulated browser.
 - Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - feat(mcp): servlet bearer filter, OAuth metadata servlets and route gating
-- SDK-58. Uses Jakarta Servlet 6.0 (compile-only; the container supplies it).
+- SDK-58. Ported from bearer-token-verification-middleware.md
+(spec-version 3), oauth-metadata-endpoints.md and
+route-level-auth-gating.md at keycard-sdk-spec 16cbef2, on Jakarta
+Servlet 6.0 (compile-only; the container supplies it).
 - - RequireBearerAuthFilter: 401 with a resource_metadata challenge for no
   header, 400 for a malformed one, 401 invalid_token for another scheme
   or a failed token (a kid missing from a loaded JWKS included), 403
@@ -527,10 +537,13 @@ overload.
   document unmodified, 502 on an upstream failure; JwksServlet serves
   only the public half of a key set. CORS on all three.
 - KeycardRequest reads the AccessToken and AccessContext attributes.
-- 25 tests on embedded Jetty 12.1.14 (test only) for bearer authentication, metadata, and route gating. 189 total.
+- 25 tests on embedded Jetty 12.1.14 (test only): middleware rows 1 to
+11, metadata rows 1 to 6, gating rows 1 to 5. 189 total.
 - Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - feat(oauth): TokenVerifier, AccessContext and multi-zone routing
-- SDK-55. Uses the same verifier shape as the Ruby SDK.
+- SDK-55. Ported from access-context.md and multi-zone-support.md at
+keycard-sdk-spec 16cbef2, with ruby-sdk's TokenVerifier as the shape
+reference.
 - - TokenVerifier: verifyToken against every trusted zone,
   verifyTokenForZone pinned to one (an untrusted zone fails closed
   before any key lookup), clearCache. One System.Logger warning when no
@@ -545,11 +558,14 @@ overload.
 - TokenExchangeClient.forZone(issuer): a client for another zone sharing
   the credential and the issuer-keyed caches; a per-zone ClientSecret
   without that zone fails closed before sending.
-- 164 tests, including access context and multi-zone verification against two stub zones with separate keys.
+- 164 tests, including access-context rows 1 to 16 and multi-zone rows 1
+to 6 against two stub zones with separate keys.
 - Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - feat(oauth): JWT signing and verification, and JWKS caching
-- SDK-46. Includes the JWKS cooldown (SDK-93).
-- JwtVerifier runs fail-closed checks in this order: structure, alg
+- SDK-46. Ported from jwt-signing-and-verification.md (spec-version 1)
+and jwks-caching.md (spec-version 4, with the SDK-93 cooldown) at
+keycard-sdk-spec 16cbef2.
+- - JwtVerifier runs the spec's fail-closed order: structure, alg
   allowlist (RS256 default, ES256 available, none always rejected),
   trusted issuer, the RFC 9068 claim set, exp and nbf with zero default
   skew, audience, kid, then key resolution and the signature. An
@@ -566,7 +582,7 @@ overload.
   key type, and adds the key's issuer only when iss is absent.
 - SingleFlight, extracted from the metadata cache and shared with the
   keyring, keeps an interrupted fetch from poisoning its waiters.
-- 148 tests for JWT verification and JWKS caching.
+- 148 tests: JWT rows 1 to 16 and JWKS rows 1 to 19.
 - Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - feat(spiffe): JWT-SVID token source over the SPIFFE Workload API
 - SDK-50. keycard-spiffe now holds SpiffeJwtSvidSource, an
@@ -588,7 +604,9 @@ both, which is BNY's engine flow.
 the SVID as both client assertion and actor on one exchange. 115 total.
 - Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - feat(oauth): token exchange with actor tokens, and impersonation
-- SDK-49. The actor-source surface follows svc-sts #664.
+- SDK-49. Ported from token-exchange.md (spec-version 4) and
+impersonation.md at keycard-sdk-spec 16cbef2. The actor-source surface
+follows svc-sts #664 and is proposed for the spec separately.
 - - TokenExchangeClient.exchangeToken(subjectToken, resource) builds the
   request through the credential; exchangeToken(request) sends one as
   given. Client authentication comes from the request's
@@ -602,10 +620,13 @@ the SVID as both client assertion and actor on one exchange. 115 total.
 - impersonate(user, resource[, scope]): an unsigned substitute-user
   token, the substitute-user type, resource required, and never an actor
   token, since the zone rejects actor tokens on impersonation.
-- 108 tests for token exchange, impersonation, and actor tokens.
+- 108 tests: token-exchange rows 1 to 21, impersonation rows 1 to 6, and
+three for the actor source.
 - Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - feat(oauth): WorkloadIdentity with file and GCP metadata token sources
-- SDK-45. Uses the same file-path discovery as the Go SDK.
+- SDK-45. Ported from workload-identity.md (spec-version 2) and the
+file-path contract in eks-workload-identity.md, at keycard-sdk-spec
+16cbef2, with go-sdk oauth/token_sources.go as the reference.
 - - IdentityTokenSource, a functional interface, so a lambda is a source.
 - WorkloadIdentity: the source's token as a jwt-bearer client_assertion
   on every request, never cached or parsed, client_id when configured.
@@ -620,10 +641,13 @@ the SVID as both client assertion and actor on one exchange. 115 total.
   cause. A runtime failure is retryable when its cause is (a metadata
   server that can't be reached), and a lambda's own exception is
   wrapped with the identifier custom.
-- No FlyTokenSource or EKS aliases. 82 tests.
+- No FlyTokenSource (rows 9) and no EKS aliases (row 10), as the plan
+scopes out. 82 tests.
 - Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - feat(oauth): ClientSecret and the client credentials grant
-- SDK-44.
+- SDK-44. Ported from client-credentials.md (spec-version 4),
+client-secret.md (spec-version 2) and base.md's credential operations
+(spec-version 5) at keycard-sdk-spec 16cbef2.
 - - Credential, with the one required operation
   prepareTokenExchangeRequest, and ClientAuthenticator as the separate
   client-authentication capability. An operation that needs client
@@ -640,12 +664,15 @@ the SVID as both client assertion and actor on one exchange. 115 total.
   with token exchange (SDK-49). OAuth error bodies become
   OAuthErrorException; a 2xx without access_token is a retryable
   invalid_response.
-- 69 tests for client secrets and the client credentials grant.
+- 69 tests: the client-secret table (rows 1 to 7) and the
+client-credentials table (rows 1 to 12).
 - Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - feat(oauth): transport, errors and discovery
-- SDK-41. First release of keycard-oauth.
+- SDK-41. The first slice of keycard-oauth, ported from base.md
+(spec-version 5) and authorization-server-discovery.md (spec-version 3)
+at keycard-sdk-spec 16cbef2.
 - - KeycardException hierarchy with a final retryable() computed at
-  construction, and the exported
+  construction, per base.md's Retryability table, and the exported
   OAuthErrorCodes.PERMANENT set.
 - KeycardHttpTransport over java.net.http, injectable or built from a
   caller's HttpClient. Every request carries a timeout (default 10
@@ -657,5 +684,6 @@ the SVID as both client assertion and actor on one exchange. 115 total.
   failures held for negative_ttl, transient failures never recorded, one
   shared in-flight fetch per issuer that a fetching thread's interrupt
   doesn't poison.
-- 43 tests covering discovery, retryability, metadata caching, and bounded requests.
+- 43 tests, including the discovery Unit Tests table and base.md's
+retryability, metadata-caching and bounded-request rules.
 - Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

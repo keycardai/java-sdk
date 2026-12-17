@@ -61,7 +61,7 @@ From `.cz.toml` and `docs/releasing.md`:
 
 ## Public requirements
 
-- Describe the required behavior inline in comments, tests, docs, changelogs, and PR descriptions. Do not reference non-public documents.
+- Describe the required behavior inline in comments, tests, docs, and PR descriptions. Do not reference non-public documents.
 - Name conformance tests and their display names for the behavior they verify, not for a row number.
 
 ## Testing rule
