@@ -18,14 +18,13 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** dynamic-client-registration.md (spec-version 1), Unit Tests table. */
 class DynamicClientRegistrationConformanceTest {
 
     private static final String REGISTRATION_PATH = "/oauth/register";
 
     @Test
-    @DisplayName("row 1: named fields and additional metadata go in the JSON body, named fields winning")
-    void row1() throws Exception {
+    @DisplayName("named fields and additional metadata go in the JSON body, named fields winning")
+    void namedFieldsAndAdditionalMetadataGoInTheJSONBodyNamedFieldsWinning() throws Exception {
         try (StubZone zone = zone()) {
             zone.respond("POST", REGISTRATION_PATH, 201, "{\"client_id\":\"c-1\"}");
 
@@ -54,8 +53,8 @@ class DynamicClientRegistrationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: a 2xx response is parsed into the registered client")
-    void row2() {
+    @DisplayName("a 2xx response is parsed into the registered client")
+    void aXxResponseIsParsedIntoTheRegisteredClient() {
         try (StubZone zone = zone()) {
             zone.respond(
                     "POST",
@@ -81,8 +80,8 @@ class DynamicClientRegistrationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: a response without client_id is invalid_response")
-    void row3() {
+    @DisplayName("a response without client_id is invalid_response")
+    void aResponseWithoutClientIdIsInvalidResponse() {
         try (StubZone zone = zone()) {
             zone.respond("POST", REGISTRATION_PATH, 201, "{\"client_secret\":\"s\"}");
             assertThatThrownBy(() -> client(zone)
@@ -94,8 +93,8 @@ class DynamicClientRegistrationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: an RFC 7591 error is a typed OAuth error with code and description")
-    void row4() {
+    @DisplayName("an RFC 7591 error is a typed OAuth error with code and description")
+    void anRFCErrorIsATypedOAuthErrorWithCodeAndDescription() {
         try (StubZone zone = zone()) {
             zone.respond(
                     "POST",

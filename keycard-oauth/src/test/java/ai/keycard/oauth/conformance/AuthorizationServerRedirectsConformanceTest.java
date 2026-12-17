@@ -34,7 +34,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** base.md (spec-version 22), Unit Tests table. */
 class AuthorizationServerRedirectsConformanceTest {
 
     private static final URI ISSUER = URI.create("https://zone.example");
@@ -42,7 +41,7 @@ class AuthorizationServerRedirectsConformanceTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("httpClientOptions")
-    @DisplayName("row 12c: authorization-server HTTP client options require redirects to be disabled")
+    @DisplayName("authorization-server HTTP client options require redirects to be disabled")
     void requiresRedirectsDisabled(String option, Consumer<HttpClient> configure) {
         assertThatCode(() -> configure.accept(client(HttpClient.Redirect.NEVER)))
                 .doesNotThrowAnyException();
@@ -89,7 +88,7 @@ class AuthorizationServerRedirectsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12c: discovery reports HTTP 302 without following the HTTPS location")
+    @DisplayName("discovery reports HTTP 302 without following the HTTPS location")
     void discoveryReturnsRedirectError() {
         try (StubZone zone = StubZone.start()) {
             zone.respond("GET", StubZone.DISCOVERY_PATH, redirect(zone));
@@ -105,7 +104,7 @@ class AuthorizationServerRedirectsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12c: a token request reports HTTP 302 without following the HTTPS location")
+    @DisplayName("a token request reports HTTP 302 without following the HTTPS location")
     void tokenReturnsRedirectError() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("POST", StubZone.TOKEN_PATH, redirect(zone));
@@ -121,7 +120,7 @@ class AuthorizationServerRedirectsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12c: a JWKS request preserves the HTTP 302 error without following the HTTPS location")
+    @DisplayName("a JWKS request preserves the HTTP 302 error without following the HTTPS location")
     void jwksPreservesRedirectError() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("GET", StubZone.JWKS_PATH, redirect(zone));

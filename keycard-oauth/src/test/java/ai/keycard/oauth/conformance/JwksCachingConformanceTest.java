@@ -52,7 +52,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** jwks-caching.md (spec-version 8), Unit Tests table. */
 class JwksCachingConformanceTest {
 
     private static RSAKey k1;
@@ -79,8 +78,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 1: a cold lookup discovers jwks_uri, fetches the JWKS and returns the matching key")
-    void row1() throws Exception {
+    @DisplayName("a cold lookup discovers jwks_uri, fetches the JWKS and returns the matching key")
+    void aColdLookupDiscoversJwksUriFetchesTheJWKSAndReturnsTheMatchingKey() throws Exception {
         try (StubZone zone = zone(k1, k2)) {
             PublicKey key = keyring(zone).resolve(zone.issuer(), "k1");
 
@@ -91,8 +90,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: a second lookup of the same issuer, kid and alg within key_ttl is served from cache")
-    void row2() {
+    @DisplayName("a second lookup of the same issuer, kid and alg within key_ttl is served from cache")
+    void aSecondLookupOfTheSameIssuerKidAndAlgWithinKeyTtlIsServedFromCache() {
         try (StubZone zone = zone(k1)) {
             JwksKeyring keyring = keyring(zone);
             PublicKey first = keyring.resolve(zone.issuer(), "k1", "RS256");
@@ -142,8 +141,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: a lookup after key_ttl fetches the JWKS again")
-    void row3() {
+    @DisplayName("a lookup after key_ttl fetches the JWKS again")
+    void aLookupAfterKeyTtlFetchesTheJWKSAgain() {
         try (StubZone zone = zone(k1)) {
             JwksKeyring keyring = keyring(zone);
             keyring.resolve(zone.issuer(), "k1");
@@ -156,8 +155,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 4 and 15: another kid in the cached set reuses jwks_uri and needs no network")
-    void rows4And15() throws Exception {
+    @DisplayName("another kid in the cached set reuses jwks_uri and needs no network")
+    void anotherKidInTheCachedSetReusesJwksUriAndNeedsNoNetwork() throws Exception {
         try (StubZone zone = zone(k1, k2)) {
             JwksKeyring keyring = keyring(zone);
             keyring.resolve(zone.issuer(), "k1");
@@ -168,8 +167,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: a kid absent from the fetched JWKS is a key-not-found error")
-    void row5() {
+    @DisplayName("a kid absent from the fetched JWKS is a key-not-found error")
+    void aKidAbsentFromTheFetchedJWKSIsAKeyNotFoundError() {
         try (StubZone zone = zone(k1)) {
             assertThatThrownBy(() -> keyring(zone).resolve(zone.issuer(), "k7"))
                     .isInstanceOfSatisfying(
@@ -179,8 +178,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: discovery without jwks_uri is a discovery error")
-    void row6() {
+    @DisplayName("discovery without jwks_uri is a discovery error")
+    void discoveryWithoutJwksUriIsADiscoveryError() {
         try (StubZone zone = StubZone.start()) {
             zone.respond("GET", StubZone.DISCOVERY_PATH, 200, "{\"issuer\":\"" + zone.issuer() + "\"}");
 
@@ -190,8 +189,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 7: a non-2xx JWKS response is a fetch error")
-    void row7() {
+    @DisplayName("a non-2xx JWKS response is a fetch error")
+    void aNonXxJWKSResponseIsAFetchError() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("GET", StubZone.JWKS_PATH, 503, "{}");
             assertThatThrownBy(() -> keyring(zone).resolve(zone.issuer(), "k1"))
@@ -212,8 +211,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8: a cross-origin jwks_uri is rejected before any key fetch")
-    void row8() {
+    @DisplayName("a cross-origin jwks_uri is rejected before any key fetch")
+    void aCrossOriginJwksUriIsRejectedBeforeAnyKeyFetch() {
         try (StubZone zone = StubZone.start()) {
             zone.respond(
                     "GET",
@@ -228,8 +227,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 9 and 17: concurrent cold lookups, same or different kids, share one JWKS fetch")
-    void rows9And17() throws Exception {
+    @DisplayName("concurrent cold lookups, same or different kids, share one JWKS fetch")
+    void concurrentColdLookupsSameOrDifferentKidsShareOneJWKSFetch() throws Exception {
         FakeZone fake = new FakeZone(k1, k2);
         CountDownLatch release = new CountDownLatch(1);
         fake.jwksGate = release;
@@ -254,8 +253,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 10: a JWKS network failure paces the next key-set fetch")
-    void row10() {
+    @DisplayName("a JWKS network failure paces the next key-set fetch")
+    void aJWKSNetworkFailurePacesTheNextKeySetFetch() {
         FakeZone fake = new FakeZone(k1);
         fake.failJwksTimes.set(1);
         JwksKeyring keyring = fake.keyring(clock);
@@ -272,8 +271,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 11: a transient discovery failure paces the next discovery fetch")
-    void row11() {
+    @DisplayName("a transient discovery failure paces the next discovery fetch")
+    void aTransientDiscoveryFailurePacesTheNextDiscoveryFetch() {
         FakeZone fake = new FakeZone(k1);
         fake.failDiscoveryTimes.set(1);
         JwksKeyring keyring = fake.keyring(clock);
@@ -290,8 +289,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 20: a JWKS Retry-After delay is capped at 60 seconds and shared across kids")
-    void row20() {
+    @DisplayName("a JWKS Retry-After delay is capped at 60 seconds and shared across kids")
+    void aJWKSRetryAfterDelayIsCappedAtSecondsAndSharedAcrossKids() {
         FakeZone fake = new FakeZone(k1, k2);
         fake.throttleFirstJwks = true;
         JwksKeyring keyring = fake.keyring(clock);
@@ -308,8 +307,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12: a lookup cancelled mid-fetch doesn't stop a second lookup from succeeding")
-    void row12() throws Exception {
+    @DisplayName("a lookup cancelled mid-fetch doesn't stop a second lookup from succeeding")
+    void aLookupCancelledMidFetchDoesnTStopASecondLookupFromSucceeding() throws Exception {
         FakeZone fake = new FakeZone(k1);
         fake.blockFirstJwks = true;
         JwksKeyring keyring = fake.keyring(clock);
@@ -343,8 +342,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 13 and 14: unknown kids within the cooldown cost no fetch beyond the one that filled the set")
-    void rows13And14() {
+    @DisplayName("unknown kids within the cooldown cost no fetch beyond the one that filled the set")
+    void unknownKidsWithinTheCooldownCostNoFetchBeyondTheOneThatFilledTheSet() {
         try (StubZone zone = zone(k1)) {
             JwksKeyring keyring = keyring(zone);
             keyring.resolve(zone.issuer(), "k1");
@@ -360,8 +359,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 16: a kid that rotates in is found after the cooldown with one more fetch")
-    void row16() throws Exception {
+    @DisplayName("a kid that rotates in is found after the cooldown with one more fetch")
+    void aKidThatRotatesInIsFoundAfterTheCooldownWithOneMoreFetch() throws Exception {
         try (StubZone zone = zone(k1)) {
             JwksKeyring keyring = keyring(zone);
             keyring.resolve(zone.issuer(), "k1");
@@ -376,8 +375,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 18: after invalidate or clear, a lookup the old set lacked fetches regardless of the cooldown")
-    void row18() {
+    @DisplayName("after invalidate or clear, a lookup the old set lacked fetches regardless of the cooldown")
+    void afterInvalidateOrClearALookupTheOldSetLackedFetchesRegardlessOfTheCooldown() {
         try (StubZone zone = zone(k1)) {
             JwksKeyring keyring = keyring(zone);
             keyring.resolve(zone.issuer(), "k1");
@@ -426,8 +425,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 19: a cooldown of 0 fetches on every unknown-kid lookup")
-    void row19() {
+    @DisplayName("a cooldown of 0 fetches on every unknown-kid lookup")
+    void aCooldownOfFetchesOnEveryUnknownKidLookup() {
         try (StubZone zone = zone(k1)) {
             JwksKeyring keyring = JwksKeyring.builder()
                     .clock(clock)
@@ -444,8 +443,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 21: a JWKS holding an RSA key and an ML-DSA (AKP) key fetches, and k1 resolves to the RSA key")
-    void row21() throws Exception {
+    @DisplayName("a JWKS holding an RSA key and an ML-DSA (AKP) key fetches, and k1 resolves to the RSA key")
+    void aJWKSHoldingAnRSAKeyAndAnMLDSAAKPKeyFetchesAndK1ResolvesToTheRSAKey() throws Exception {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("GET", StubZone.JWKS_PATH, 200, jwksWith(k1, List.of(akpEntry("k2"))));
 
@@ -454,8 +453,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 22: a kid naming only the ML-DSA (AKP) key is key-not-found, and a token naming it is invalid")
-    void row22() throws Exception {
+    @DisplayName("a kid naming only the ML-DSA (AKP) key is key-not-found, and a token naming it is invalid")
+    void aKidNamingOnlyTheMLDSAAKPKeyIsKeyNotFoundAndATokenNamingItIsInvalid() throws Exception {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("GET", StubZone.JWKS_PATH, 200, jwksWith(k1, List.of(akpEntry("k2"))));
             JwksKeyring keyring = keyring(zone);
@@ -485,8 +484,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 23: unregistered kty, OKP and an RSA entry missing n are skipped, and k1 resolves to the RSA key")
-    void row23() throws Exception {
+    @DisplayName("unregistered kty, OKP and an RSA entry missing n are skipped, and k1 resolves to the RSA key")
+    void unregisteredKtyOKPAndAnRSAEntryMissingNAreSkippedAndK1ResolvesToTheRSAKey() throws Exception {
         Map<String, Object> unregistered = new LinkedHashMap<>();
         unregistered.put("kty", "XYZ");
         unregistered.put("kid", "xyz");
@@ -515,8 +514,8 @@ class JwksCachingConformanceTest {
 
     @ParameterizedTest(name = "{0} first")
     @MethodSource("unusableEntries")
-    @DisplayName("row 23a: an unusable key listed first does not hide an RSA key with the same kid")
-    void row23a(String description, Map<String, Object> unusable) throws Exception {
+    @DisplayName("an unusable key listed first does not hide an RSA key with the same kid")
+    void anUnusableKeyListedFirstDoesNotHideAnRSAKeyWithTheSameKid(String description, Map<String, Object> unusable) throws Exception {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             String jwks = JSONObjectUtils.toJSONString(
                     Map.of("keys", List.of(unusable, k1.toPublicJWK().toJSONObject())));
@@ -528,8 +527,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 23b: RSA and ML-DSA tokens sharing a kid verify with one fetch")
-    void row23b() throws Exception {
+    @DisplayName("RSA and ML-DSA tokens sharing a kid verify with one fetch")
+    void rsaAndMLDSATokensSharingAKidVerifyWithOneFetch() throws Exception {
         String kid = MlDsaVectors.kid(ML_DSA_44);
         Map<String, Object> rsa = new LinkedHashMap<>(k1.toPublicJWK().toJSONObject());
         rsa.put("kid", kid);
@@ -550,8 +549,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 23c: an algorithm mismatch for a known kid does not refetch a fresh key set")
-    void row23c() {
+    @DisplayName("an algorithm mismatch for a known kid does not refetch a fresh key set")
+    void anAlgorithmMismatchForAKnownKidDoesNotRefetchAFreshKeySet() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("GET", StubZone.JWKS_PATH, 200, rawJwks(List.of(MlDsaVectors.jwk(ML_DSA_44))));
             JwksKeyring keyring = keyring(zone);
@@ -566,8 +565,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 23d: an EC key without alg still needs the ES256 curve")
-    void row23d() throws Exception {
+    @DisplayName("an EC key without alg still needs the ES256 curve")
+    void anECKeyWithoutAlgStillNeedsTheES256Curve() throws Exception {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             Map<String, Object> p384 = new ECKeyGenerator(Curve.P_384)
                     .keyID("ec")
@@ -583,8 +582,8 @@ class JwksCachingConformanceTest {
 
     @ParameterizedTest
     @ValueSource(strings = {ML_DSA_44, ML_DSA_65, ML_DSA_87})
-    @DisplayName("row 24: each valid public AKP vector imports under its declared algorithm")
-    void row24(String algorithm) {
+    @DisplayName("each valid public AKP vector imports under its declared algorithm")
+    void eachValidPublicAKPVectorImportsUnderItsDeclaredAlgorithm(String algorithm) {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("GET", StubZone.JWKS_PATH, 200, jwksWith(k1, List.of(MlDsaVectors.jwk(algorithm))));
             PublicKey key = keyring(zone).resolve(zone.issuer(), MlDsaVectors.kid(algorithm), algorithm);
@@ -595,8 +594,8 @@ class JwksCachingConformanceTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"malformed", "wrong length", "priv", "missing alg"})
-    @DisplayName("row 25: a malformed AKP entry is skipped without hiding the RSA key")
-    void row25(String defect) throws Exception {
+    @DisplayName("a malformed AKP entry is skipped without hiding the RSA key")
+    void aMalformedAKPEntryIsSkippedWithoutHidingTheRSAKey(String defect) throws Exception {
         Map<String, Object> akp = new LinkedHashMap<>(MlDsaVectors.jwk(ML_DSA_65));
         switch (defect) {
             case "malformed" -> akp.put("pub", "*");
@@ -609,8 +608,8 @@ class JwksCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 26: an AKP entry whose alg is not implemented is skipped")
-    void row26() throws Exception {
+    @DisplayName("an AKP entry whose alg is not implemented is skipped")
+    void anAKPEntryWhoseAlgIsNotImplementedIsSkipped() throws Exception {
         Map<String, Object> akp = new LinkedHashMap<>(MlDsaVectors.jwk(ML_DSA_65));
         akp.put("alg", "unsupported");
         assertSkipsAkp(akp);

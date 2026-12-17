@@ -43,10 +43,6 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/**
- * access-context.md (spec-version 4), Unit Tests rows 17 to 52: {@link AccessContext#httpClient()}.
- * The base client is scripted, so the rows use their own hosts and need no network.
- */
 class AccessContextHttpClientConformanceTest {
 
     private static final String API = "https://api.example";
@@ -61,8 +57,8 @@ class AccessContextHttpClientConformanceTest {
     private static final TokenResponse QUERY_SECRET = apiKey("{\"in\": \"query\", \"name\": \"api_key\"}", SECRET);
 
     @Test
-    @DisplayName("row 17: a scheme placement replaces an existing Authorization header")
-    void row17() throws Exception {
+    @DisplayName("a scheme placement replaces an existing Authorization header")
+    void aSchemePlacementReplacesAnExistingAuthorizationHeader() throws Exception {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
         TokenResponse token = apiKey("{\"in\": \"scheme\", \"name\": \"Token\"}", "k");
 
@@ -72,8 +68,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 18: a header placement removes an existing Authorization header")
-    void row18() throws Exception {
+    @DisplayName("a header placement removes an existing Authorization header")
+    void aHeaderPlacementRemovesAnExistingAuthorizationHeader() throws Exception {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
 
         send(client(Map.of(API, HEADER_K), base), get(API + "/x", "Authorization", "Bearer old"));
@@ -83,8 +79,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 19: a query placement removes an existing Authorization header")
-    void row19() throws Exception {
+    @DisplayName("a query placement removes an existing Authorization header")
+    void aQueryPlacementRemovesAnExistingAuthorizationHeader() throws Exception {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
 
         send(client(Map.of(API, QUERY_K), base), get(API + "/x", "Authorization", "Bearer old"));
@@ -94,8 +90,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 20: a header placement replaces a header of the same name in another case")
-    void row20() throws Exception {
+    @DisplayName("a header placement replaces a header of the same name in another case")
+    void aHeaderPlacementReplacesAHeaderOfTheSameNameInAnotherCase() throws Exception {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
 
         send(client(Map.of(API, HEADER_K), base), get(API + "/x", "x-api-key", "old"));
@@ -104,46 +100,46 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 21: a query value is form-encoded and appended after the existing parameters")
-    void row21() throws Exception {
+    @DisplayName("a query value is form-encoded and appended after the existing parameters")
+    void aQueryValueIsFormEncodedAndAppendedAfterTheExistingParameters() throws Exception {
         assertThat(sentUri(apiKey("{\"in\": \"query\", \"name\": \"api_key\"}", "a b&c"), "/mcp?x=1"))
                 .hasToString(API + "/mcp?x=1&api_key=a+b%26c");
     }
 
     @Test
-    @DisplayName("row 22: every parameter of the placed name is removed; the others keep their order and bytes")
-    void row22() throws Exception {
+    @DisplayName("every parameter of the placed name is removed; the others keep their order and bytes")
+    void everyParameterOfThePlacedNameIsRemovedTheOthersKeepTheirOrderAndBytes() throws Exception {
         assertThat(sentUri(QUERY_K, "/mcp?api_key=old&x=1&api_key=old2&y=%2F"))
                 .hasToString(API + "/mcp?x=1&y=%2F&api_key=k");
     }
 
     @Test
-    @DisplayName("row 23: names compare form-decoded and with case")
-    void row23() throws Exception {
+    @DisplayName("names compare form-decoded and with case")
+    void namesCompareFormDecodedAndWithCase() throws Exception {
         assertThat(sentUri(QUERY_K, "/mcp?api%5Fkey=old&API_KEY=1")).hasToString(API + "/mcp?API_KEY=1&api_key=k");
     }
 
     @Test
-    @DisplayName("row 24: a cookie placement replaces the cookie of that name and goes last")
-    void row24() throws Exception {
+    @DisplayName("a cookie placement replaces the cookie of that name and goes last")
+    void aCookiePlacementReplacesTheCookieOfThatNameAndGoesLast() throws Exception {
         assertThat(sentCookies(List.of("a=1; X-API-KEY=old; b=2"))).containsExactly("a=1; b=2; X-API-KEY=k");
     }
 
     @Test
-    @DisplayName("row 25: cookie names compare with case")
-    void row25() throws Exception {
+    @DisplayName("cookie names compare with case")
+    void cookieNamesCompareWithCase() throws Exception {
         assertThat(sentCookies(List.of("x-api-key=1"))).containsExactly("x-api-key=1; X-API-KEY=k");
     }
 
     @Test
-    @DisplayName("row 26: two Cookie headers become one")
-    void row26() throws Exception {
+    @DisplayName("two Cookie headers become one")
+    void twoCookieHeadersBecomeOne() throws Exception {
         assertThat(sentCookies(List.of("X-API-KEY=a; b=2", "X-API-KEY=c"))).containsExactly("b=2; X-API-KEY=k");
     }
 
     @Test
-    @DisplayName("row 27: a Keycard-API-Key token without method fails invalid_method and is not sent")
-    void row27() {
+    @DisplayName("a Keycard-API-Key token without method fails invalid_method and is not sent")
+    void aKeycardAPIKeyTokenWithoutMethodFailsInvalidMethodAndIsNotSent() {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
         TokenResponse token = token("{\"token_type\": \"Keycard-API-Key\", \"access_token\": \"k\"}");
 
@@ -152,8 +148,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 28: an http resource whose host is not loopback fails invalid_origin and is not sent")
-    void row28() {
+    @DisplayName("an http resource whose host is not loopback fails invalid_origin and is not sent")
+    void anHttpResourceWhoseHostIsNotLoopbackFailsInvalidOriginAndIsNotSent() {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
 
         assertRefused(
@@ -164,8 +160,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 29: resources that are not http or https URLs match nothing; the request is sent unchanged")
-    void row29() throws Exception {
+    @DisplayName("resources that are not http or https URLs match nothing; the request is sent unchanged")
+    void resourcesThatAreNotHttpOrHttpsURLsMatchNothingTheRequestIsSentUnchanged() throws Exception {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
         HttpRequest request = get(API + "/x", "X-Trace", "1");
 
@@ -175,8 +171,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 30: http resources on localhost, 127.0.0.1 and [::1] get the credential")
-    void row30() throws Exception {
+    @DisplayName("http resources on localhost, 127.0.0.1 and [::1] get the credential")
+    void httpResourcesOnLocalhostAndGetTheCredential() throws Exception {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
         List<String> resources = List.of("http://localhost:8080", "http://127.0.0.1", "http://[::1]:3000");
         AccessContext context = new AccessContext();
@@ -207,15 +203,15 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 31: a resource with the default port matches a request without one")
-    void row31() throws Exception {
+    @DisplayName("a resource with the default port matches a request without one")
+    void aResourceWithTheDefaultPortMatchesARequestWithoutOne() throws Exception {
         assertThat(sentHeader(Map.of("https://api.example:443", HEADER_K), "/mcp"))
                 .containsExactly("k");
     }
 
     @Test
-    @DisplayName("row 32: a request to another origin is sent unchanged, with the caller's Authorization")
-    void row32() throws Exception {
+    @DisplayName("a request to another origin is sent unchanged, with the caller's Authorization")
+    void aRequestToAnotherOriginIsSentUnchangedWithTheCallerSAuthorization() throws Exception {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
         HttpRequest request = get("https://other.example/x", "Authorization", "Bearer app");
 
@@ -226,8 +222,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 33: the longest matching resource path wins, on segment boundaries")
-    void row33() throws Exception {
+    @DisplayName("the longest matching resource path wins, on segment boundaries")
+    void theLongestMatchingResourcePathWinsOnSegmentBoundaries() throws Exception {
         Map<String, TokenResponse> tokens = Map.of(
                 API + "/a", headerToken("ka"),
                 API + "/a/b", headerToken("kab"));
@@ -238,8 +234,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 33a: a resource path with a trailing slash matches the path without it")
-    void row33a() throws Exception {
+    @DisplayName("a resource path with a trailing slash matches the path without it")
+    void aResourcePathWithATrailingSlashMatchesThePathWithoutIt() throws Exception {
         Map<String, TokenResponse> tokens = Map.of(API + "/mcp/", HEADER_K);
 
         assertThat(sentHeader(tokens, "/mcp")).containsExactly("k");
@@ -248,15 +244,15 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 33b: a resource with an empty path or / matches every path")
-    void row33b() throws Exception {
+    @DisplayName("a resource with an empty path or / matches every path")
+    void aResourceWithAnEmptyPathOrMatchesEveryPath() throws Exception {
         assertThat(sentHeader(Map.of(API, HEADER_K), "/x")).containsExactly("k");
         assertThat(sentHeader(Map.of(API + "/", HEADER_K), "/x")).containsExactly("k");
     }
 
     @Test
-    @DisplayName("row 33c: two resources with the same longest path fail ambiguous_resource and nothing is sent")
-    void row33c() {
+    @DisplayName("two resources with the same longest path fail ambiguous_resource and nothing is sent")
+    void twoResourcesWithTheSameLongestPathFailAmbiguousResourceAndNothingIsSent() {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
         HttpClient client = client(Map.of(API + "/mcp", HEADER_K, API + "/mcp/", HEADER_K), base);
 
@@ -265,8 +261,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 34: a resource with a recorded error fails resource_error and nothing is sent")
-    void row34() {
+    @DisplayName("a resource with a recorded error fails resource_error and nothing is sent")
+    void aResourceWithARecordedErrorFailsResourceErrorAndNothingIsSent() {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
         AccessContext context = new AccessContext();
         context.setResourceError(API, new OAuthErrorException("denied", 400, "{}", "access_denied", null, null));
@@ -280,8 +276,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 34a: a recorded error fails resource_error before the http origin check, and nothing is sent")
-    void row34a() {
+    @DisplayName("a recorded error fails resource_error before the http origin check, and nothing is sent")
+    void aRecordedErrorFailsResourceErrorBeforeTheHttpOriginCheckAndNothingIsSent() {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
         AccessContext context = new AccessContext();
         context.setResourceError(
@@ -296,8 +292,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 35: a global error fails every request with global_error, under a resource or not")
-    void row35() {
+    @DisplayName("a global error fails every request with global_error, under a resource or not")
+    void aGlobalErrorFailsEveryRequestWithGlobalErrorUnderAResourceOrNot() {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
         AccessContext context = new AccessContext();
         context.setError(new OAuthErrorException("down", 503, "{}", "temporarily_unavailable", null, null));
@@ -313,8 +309,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 36: the client uses a token set after it was created")
-    void row36() throws Exception {
+    @DisplayName("the client uses a token set after it was created")
+    void theClientUsesATokenSetAfterItWasCreated() throws Exception {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
         AccessContext context = new AccessContext(Map.of(API, HEADER_K));
         HttpClient client = context.httpClientBuilder().baseClient(base).build();
@@ -350,8 +346,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 37: a connect failure over the JDK client holds neither the key nor the parameter name")
-    void row37() throws Exception {
+    @DisplayName("a connect failure over the JDK client holds neither the key nor the parameter name")
+    void aConnectFailureOverTheJDKClientHoldsNeitherTheKeyNorTheParameterName() throws Exception {
         int port;
         try (ServerSocket socket = new ServerSocket(0)) {
             port = socket.getLocalPort();
@@ -376,8 +372,8 @@ class AccessContextHttpClientConformanceTest {
             boolean withheld) {}
 
     @Test
-    @DisplayName("row 37: a base client's failure that holds the key or the URL is withheld, naming only the origin")
-    void row37ScrubsBaseMessages() {
+    @DisplayName("a base client's failure that holds the key or the URL is withheld, naming only the origin")
+    void aBaseClientSFailureThatHoldsTheKeyOrTheURLIsWithheldNamingOnlyTheOrigin() {
         TokenResponse bearer = token("{\"token_type\": \"Bearer\", \"access_token\": \"" + SECRET + "\"}");
         TokenResponse header = headerToken(SECRET);
         List<BaseFailure> cases = List.of(
@@ -505,8 +501,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 38: a redirect to another origin fails redirect_refused, naming the host and not the URL")
-    void row38() {
+    @DisplayName("a redirect to another origin fails redirect_refused, naming the host and not the URL")
+    void aRedirectToAnotherOriginFailsRedirectRefusedNamingTheHostAndNotTheURL() {
         for (String hop :
                 List.of("https://other.example/mcp", "http://api.example/mcp", "https://api.example:8443/mcp")) {
             ScriptedHttpClient base = new ScriptedHttpClient(request -> Reply.redirect(hop));
@@ -523,8 +519,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 39: a refused redirect's message does not hold the query credential")
-    void row39() {
+    @DisplayName("a refused redirect's message does not hold the query credential")
+    void aRefusedRedirectSMessageDoesNotHoldTheQueryCredential() {
         ScriptedHttpClient base =
                 new ScriptedHttpClient(request -> Reply.redirect("https://other.example/mcp?api_key=" + SECRET));
 
@@ -538,8 +534,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 40: a redirect to the same origin with an explicit default port keeps one credential header")
-    void row40() throws Exception {
+    @DisplayName("a redirect to the same origin with an explicit default port keeps one credential header")
+    void aRedirectToTheSameOriginWithAnExplicitDefaultPortKeepsOneCredentialHeader() throws Exception {
         ScriptedHttpClient base = redirecting(Map.of("/old", "https://api.example:443/mcp"));
 
         send(client(Map.of(API, HEADER_K), base), get(API + "/old"));
@@ -549,8 +545,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 41: a query credential is placed again on a same-resource hop")
-    void row41() throws Exception {
+    @DisplayName("a query credential is placed again on a same-resource hop")
+    void aQueryCredentialIsPlacedAgainOnASameResourceHop() throws Exception {
         ScriptedHttpClient base = redirecting(Map.of("/old", "/mcp"));
 
         send(client(Map.of(API, QUERY_K), base), get(API + "/old"));
@@ -559,8 +555,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 42: allow_redirect is called for each hop, and the second hop is refused")
-    void row42() {
+    @DisplayName("allow_redirect is called for each hop, and the second hop is refused")
+    void allowRedirectIsCalledForEachHopAndTheSecondHopIsRefused() {
         ScriptedHttpClient base = redirecting(Map.of("/a", "/b", "/b", "https://other.example/c"));
         List<List<URI>> calls = new ArrayList<>();
         HttpClient client = new AccessContext(Map.of(API, HEADER_K))
@@ -583,8 +579,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 43: an allow_redirect that refuses every hop refuses a same-origin redirect")
-    void row43() {
+    @DisplayName("an allow_redirect that refuses every hop refuses a same-origin redirect")
+    void anAllowRedirectThatRefusesEveryHopRefusesASameOriginRedirect() {
         ScriptedHttpClient base = redirecting(Map.of("/mcp", "/other"));
         HttpClient client = new AccessContext(Map.of(API, HEADER_K))
                 .httpClientBuilder()
@@ -597,8 +593,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 44: an allowed hop to another origin has every placed field removed")
-    void row44() throws Exception {
+    @DisplayName("an allowed hop to another origin has every placed field removed")
+    void anAllowedHopToAnotherOriginHasEveryPlacedFieldRemoved() throws Exception {
         TokenResponse token =
                 token("{\"token_type\": \"Keycard-Password\", \"username\": \"u\", \"access_token\": \"p\","
                         + " \"method\": {\"username\": {\"in\": \"header\", \"name\": \"X-User\"},"
@@ -613,8 +609,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 45: a hop under another resource does not get either resource's credential")
-    void row45() throws Exception {
+    @DisplayName("a hop under another resource does not get either resource's credential")
+    void aHopUnderAnotherResourceDoesNotGetEitherResourceSCredential() throws Exception {
         ScriptedHttpClient base = redirecting(Map.of("/a/1", "/b/2"));
 
         send(client(Map.of(API + "/a", headerToken("ka"), API + "/b", headerToken("kb")), base), get(API + "/a/1"));
@@ -624,8 +620,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 46: a request sent without the credential does not gain one on a redirect")
-    void row46() throws Exception {
+    @DisplayName("a request sent without the credential does not gain one on a redirect")
+    void aRequestSentWithoutTheCredentialDoesNotGainOneOnARedirect() throws Exception {
         ScriptedHttpClient base = redirecting(Map.of("https://other.example/x", API + "/x"));
 
         send(client(Map.of(API, HEADER_K), base), get("https://other.example/x"));
@@ -636,8 +632,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 46a: once a hop leaves the resource, a later hop back under it does not get the credential")
-    void row46a() throws Exception {
+    @DisplayName("once a hop leaves the resource, a later hop back under it does not get the credential")
+    void onceAHopLeavesTheResourceALaterHopBackUnderItDoesNotGetTheCredential() throws Exception {
         ScriptedHttpClient base = redirecting(Map.of("/a/1", "/public", "/public", "/a/admin"));
 
         send(client(Map.of(API + "/a", HEADER_K), base), get(API + "/a/1"));
@@ -648,8 +644,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 46b: a chain that leaves the origin and comes back does not get the credential")
-    void row46b() throws Exception {
+    @DisplayName("a chain that leaves the origin and comes back does not get the credential")
+    void aChainThatLeavesTheOriginAndComesBackDoesNotGetTheCredential() throws Exception {
         ScriptedHttpClient base =
                 redirecting(Map.of("/a/1", "https://other.example/x", "https://other.example/x", API + "/a/2"));
 
@@ -665,8 +661,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 46c: a hop that leaves the resource has neither the placed header nor the caller's Authorization")
-    void row46c() throws Exception {
+    @DisplayName("a hop that leaves the resource has neither the placed header nor the caller's Authorization")
+    void aHopThatLeavesTheResourceHasNeitherThePlacedHeaderNorTheCallerSAuthorization() throws Exception {
         ScriptedHttpClient base = redirecting(Map.of("/a/1", "/public"));
 
         send(client(Map.of(API + "/a", HEADER_K), base), get(API + "/a/1", "Authorization", "Bearer app"));
@@ -678,8 +674,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 46d: an unmatched request keeps Authorization only on the first hop")
-    void row46d() throws Exception {
+    @DisplayName("an unmatched request keeps Authorization only on the first hop")
+    void anUnmatchedRequestKeepsAuthorizationOnlyOnTheFirstHop() throws Exception {
         ScriptedHttpClient base =
                 redirecting(Map.of("https://other.example/x", "/y", "https://other.example/y", API + "/z"));
         HttpRequest request = HttpRequest.newBuilder(URI.create("https://other.example/x"))
@@ -701,7 +697,7 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("allow_redirect gets both URLs without placed query parameters (credential-placement spec-version 3)")
+    @DisplayName("allow_redirect gets both URLs without placed query parameters")
     void allowRedirectUrlsLeaveOutPlacedQuery() throws Exception {
         ScriptedHttpClient base = redirecting(Map.of("/a", "/b?api_key=other&x=1"));
         List<List<URI>> calls = new ArrayList<>();
@@ -723,8 +719,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 47: placed query parameters are removed from Location, and a refusal does not hold the key")
-    void row47() throws Exception {
+    @DisplayName("placed query parameters are removed from Location, and a refusal does not hold the key")
+    void placedQueryParametersAreRemovedFromLocationAndARefusalDoesNotHoldTheKey() throws Exception {
         String location = "https://other.example/mcp?api_key=" + SECRET + "&x=1";
         ScriptedHttpClient allowed = redirecting(Map.of("/mcp", location));
 
@@ -743,26 +739,26 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 48: a path with a dot segment, encoded or not, fails invalid_path and is not sent")
-    void row48() {
+    @DisplayName("a path with a dot segment, encoded or not, fails invalid_path and is not sent")
+    void aPathWithADotSegmentEncodedOrNotFailsInvalidPathAndIsNotSent() {
         assertInvalidPath("/a/%2e%2e/b/x", "/a/../b/x", "/a/%2E/x", "/a/./x");
     }
 
     @Test
-    @DisplayName("row 48a: an encoded slash after an encoded dot segment fails invalid_path")
-    void row48a() {
+    @DisplayName("an encoded slash after an encoded dot segment fails invalid_path")
+    void anEncodedSlashAfterAnEncodedDotSegmentFailsInvalidPath() {
         assertInvalidPath("/a/%2e%2e%2fb/x", "/a/%2E%2E%2Fb/x");
     }
 
     @Test
-    @DisplayName("row 49: ..b is not a dot segment")
-    void row49() throws Exception {
+    @DisplayName("..b is not a dot segment")
+    void bIsNotADotSegment() throws Exception {
         assertThat(sentHeader(Map.of(API + "/a", HEADER_K), "/a/..b/x")).containsExactly("k");
     }
 
     @Test
-    @DisplayName("row 49a: an encoded slash stays encoded in the path sent")
-    void row49a() throws Exception {
+    @DisplayName("an encoded slash stays encoded in the path sent")
+    void anEncodedSlashStaysEncodedInThePathSent() throws Exception {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
 
         send(client(Map.of(API + "/api/v4", HEADER_K), base), get(API + "/api/v4/projects/group%2Fproject"));
@@ -772,8 +768,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 49b: escape hex digits compare without case, and %2F is not a segment boundary")
-    void row49b() throws Exception {
+    @DisplayName("escape hex digits compare without case, and %2F is not a segment boundary")
+    void escapeHexDigitsCompareWithoutCaseAndFIsNotASegmentBoundary() throws Exception {
         Map<String, TokenResponse> tokens = Map.of(API + "/api/v4/projects/team%2Fapp", HEADER_K);
 
         assertThat(sentHeader(tokens, "/api/v4/projects/team%2fapp/issues")).containsExactly("k");
@@ -782,21 +778,21 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 49c: %2F does not end a resource path segment")
-    void row49c() throws Exception {
+    @DisplayName("%2F does not end a resource path segment")
+    void fDoesNotEndAResourcePathSegment() throws Exception {
         assertThat(sentHeader(Map.of(API + "/api/v4/groups/team", HEADER_K), "/api/v4/groups/team%2Fsub/projects"))
                 .isEmpty();
     }
 
     @Test
-    @DisplayName("row 49d: escapes of unreserved characters are decoded before comparing")
-    void row49d() throws Exception {
+    @DisplayName("escapes of unreserved characters are decoded before comparing")
+    void escapesOfUnreservedCharactersAreDecodedBeforeComparing() throws Exception {
         assertThat(sentHeader(Map.of(API + "/%7Euser", HEADER_K), "/~user/x")).containsExactly("k");
     }
 
     @Test
-    @DisplayName("row 50: a hop with a dot segment fails invalid_path and is not sent")
-    void row50() {
+    @DisplayName("a hop with a dot segment fails invalid_path and is not sent")
+    void aHopWithADotSegmentFailsInvalidPathAndIsNotSent() {
         ScriptedHttpClient base = redirecting(Map.of("/a", "/a/%2e%2e/b"));
 
         assertRefused(() -> send(client(Map.of(API, HEADER_K), base), get(API + "/a")), Reason.INVALID_PATH, KEY_TYPE);
@@ -804,8 +800,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 51: the client sends the request and 10 hops, then fails too_many_redirects")
-    void row51() {
+    @DisplayName("the client sends the request and 10 hops, then fails too_many_redirects")
+    void theClientSendsTheRequestAndHopsThenFailsTooManyRedirects() {
         ScriptedHttpClient base = redirecting(Map.of("/a", "/a"));
 
         assertRefused(
@@ -814,8 +810,8 @@ class AccessContextHttpClientConformanceTest {
     }
 
     @Test
-    @DisplayName("row 52: the client works when handed to code that knows only HttpClient")
-    void row52() throws Exception {
+    @DisplayName("the client works when handed to code that knows only HttpClient")
+    void theClientWorksWhenHandedToCodeThatKnowsOnlyHttpClient() throws Exception {
         ScriptedHttpClient base = ScriptedHttpClient.ok();
         HttpClient client = client(Map.of(API, HEADER_K), base);
 

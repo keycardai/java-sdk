@@ -8,12 +8,11 @@ import java.net.http.HttpResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** route-level-auth-gating.md, Unit Tests table. */
 class RouteLevelAuthGatingConformanceTest {
 
     @Test
-    @DisplayName("row 1: a caller holding every required scope reaches the handler")
-    void row1() {
+    @DisplayName("a caller holding every required scope reaches the handler")
+    void aCallerHoldingEveryRequiredScopeReachesTheHandler() {
         try (StubZone zone = TestServer.zone();
                 TestServer server = gated(zone, RequireScopesFilter.of("read", "write"))) {
             assertThat(server.get("/tools/admin", "Authorization", "Bearer " + TestServer.token(zone, "read write"))
@@ -23,8 +22,8 @@ class RouteLevelAuthGatingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: an anonymous caller on a gated route is 401 with a resource_metadata challenge")
-    void row2() {
+    @DisplayName("an anonymous caller on a gated route is 401 with a resource_metadata challenge")
+    void anAnonymousCallerOnAGatedRouteIsWithAResourceMetadataChallenge() {
         try (TestServer server = new TestServer()
                 .filter("/open/*", RequireScopesFilter.of("read"))
                 .servlet("/open/*", new TestServer.Echo())
@@ -38,8 +37,8 @@ class RouteLevelAuthGatingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: a caller missing a required scope is 403 insufficient_scope")
-    void row3() {
+    @DisplayName("a caller missing a required scope is 403 insufficient_scope")
+    void aCallerMissingARequiredScopeIsInsufficientScope() {
         try (StubZone zone = TestServer.zone();
                 TestServer server = gated(zone, RequireScopesFilter.of("admin"))) {
             HttpResponse<String> response =
@@ -52,8 +51,8 @@ class RouteLevelAuthGatingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: a gate on authentication alone lets an authenticated caller through")
-    void row4() {
+    @DisplayName("a gate on authentication alone lets an authenticated caller through")
+    void aGateOnAuthenticationAloneLetsAnAuthenticatedCallerThrough() {
         try (StubZone zone = TestServer.zone();
                 TestServer server = gated(zone, RequireScopesFilter.of())) {
             assertThat(server.get("/tools/admin", "Authorization", "Bearer " + TestServer.token(zone, ""))
@@ -63,8 +62,8 @@ class RouteLevelAuthGatingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: stacked gates require the union of their scopes")
-    void row5() {
+    @DisplayName("stacked gates require the union of their scopes")
+    void stackedGatesRequireTheUnionOfTheirScopes() {
         try (StubZone zone = TestServer.zone();
                 TestServer server = new TestServer()
                         .filter("/*", bearer(zone))

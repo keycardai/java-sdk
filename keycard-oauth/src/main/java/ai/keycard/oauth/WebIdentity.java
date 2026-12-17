@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A credential that authenticates with {@code private_key_jwt} client assertions (RFC 7523) signed
- * by a key it manages itself (web-identity.md, spec-version 2). On first use it generates an
+ * by a key it manages itself. On first use it generates an
  * RSA-2048 key and stores it; later uses load it. The private key never leaves the workload: the
  * zone verifies assertions against the public key set from {@link #publicJwks()}, which the
  * application publishes, typically at {@link #clientJwksUrl(URI)}.

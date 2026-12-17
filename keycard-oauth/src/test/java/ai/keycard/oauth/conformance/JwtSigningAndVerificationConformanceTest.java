@@ -36,7 +36,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** jwt-signing-and-verification.md (spec-version 2), Unit Tests table. */
 class JwtSigningAndVerificationConformanceTest {
 
     private static final URI ISSUER = URI.create("https://acme.keycard.cloud");
@@ -53,8 +52,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 1: claims without iss get the keyring issuer; header has kid and alg RS256")
-    void row1() throws Exception {
+    @DisplayName("claims without iss get the keyring issuer; header has kid and alg RS256")
+    void claimsWithoutIssGetTheKeyringIssuerHeaderHasKidAndAlgRS256() throws Exception {
         String token = signer().sign(Map.of("sub", "user-1"));
 
         Map<String, Object> header = part(token, 0);
@@ -64,8 +63,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: an iss in the claims is preserved; temporal claims are signed verbatim")
-    void row2() throws Exception {
+    @DisplayName("an iss in the claims is preserved; temporal claims are signed verbatim")
+    void anIssInTheClaimsIsPreservedTemporalClaimsAreSignedVerbatim() throws Exception {
         String token = signer().sign(Map.of("iss", "https://other.example", "exp", 12345, "iat", 12000));
 
         assertThat(part(token, 1))
@@ -76,8 +75,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 3 and 4: a signed token round-trips through a verifier trusting its issuer")
-    void rows3And4() {
+    @DisplayName("a signed token round-trips through a verifier trusting its issuer")
+    void aSignedTokenRoundTripsThroughAVerifierTrustingItsIssuer() {
         Map<String, Object> claims = verifier().verify(signer().sign(validClaims()));
 
         assertThat(claims).containsEntry("sub", "user-1").containsEntry("client_id", "app-1");
@@ -85,8 +84,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: alg none is rejected before any key lookup")
-    void row5() {
+    @DisplayName("alg none is rejected before any key lookup")
+    void algNoneIsRejectedBeforeAnyKeyLookup() {
         String header = Base64URL.encode("{\"alg\":\"none\",\"kid\":\"k1\"}").toString();
         String payload =
                 Base64URL.encode(JSONObjectUtils.toJSONString(validClaims())).toString();
@@ -97,8 +96,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: an alg outside the allowlist is rejected")
-    void row6() throws Exception {
+    @DisplayName("an alg outside the allowlist is rejected")
+    void anAlgOutsideTheAllowlistIsRejected() throws Exception {
         JwtVerifier es256Only = JwtVerifier.builder(ISSUER)
                 .algorithms("ES256")
                 .keyring(keyring())
@@ -111,8 +110,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 7: an untrusted iss is rejected with no key lookup and no network I/O")
-    void row7() {
+    @DisplayName("an untrusted iss is rejected with no key lookup and no network I/O")
+    void anUntrustedIssIsRejectedWithNoKeyLookupAndNoNetworkIO() {
         Map<String, Object> claims = validClaims();
         claims.put("iss", "https://evil.example");
 
@@ -121,8 +120,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8: a missing exp, or any other required claim, is rejected")
-    void row8() {
+    @DisplayName("a missing exp, or any other required claim, is rejected")
+    void aMissingExpOrAnyOtherRequiredClaimIsRejected() {
         for (String claim : List.of("exp", "sub", "aud", "iat", "client_id")) {
             Map<String, Object> claims = validClaims();
             claims.remove(claim);
@@ -134,8 +133,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 9: exp in the past is rejected")
-    void row9() {
+    @DisplayName("exp in the past is rejected")
+    void expInThePastIsRejected() {
         Map<String, Object> claims = validClaims();
         claims.put("exp", now() - 1);
 
@@ -143,8 +142,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 10: nbf in the future is rejected")
-    void row10() {
+    @DisplayName("nbf in the future is rejected")
+    void nbfInTheFutureIsRejected() {
         Map<String, Object> claims = validClaims();
         claims.put("nbf", now() + 30);
 
@@ -152,8 +151,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 11 and 12: with audiences configured, a missing or non-intersecting aud is rejected")
-    void rows11And12() {
+    @DisplayName("with audiences configured, a missing or non-intersecting aud is rejected")
+    void withAudiencesConfiguredAMissingOrNonIntersectingAudIsRejected() {
         JwtVerifier withAudience = JwtVerifier.builder(ISSUER)
                 .audiences("https://api.example.com")
                 .keyring(keyring())
@@ -170,8 +169,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 13: a missing kid header is rejected")
-    void row13() {
+    @DisplayName("a missing kid header is rejected")
+    void aMissingKidHeaderIsRejected() {
         String header = Base64URL.encode("{\"alg\":\"RS256\"}").toString();
         String[] signed = signer().sign(validClaims()).split("\\.");
 
@@ -181,8 +180,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 14: a tampered signature or payload is rejected")
-    void row14() {
+    @DisplayName("a tampered signature or payload is rejected")
+    void aTamperedSignatureOrPayloadIsRejected() {
         String[] parts = signer().sign(validClaims()).split("\\.");
         Map<String, Object> forged = validClaims();
         forged.put("sub", "admin");
@@ -194,8 +193,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 15: an exp just past now is accepted with a wide enough clock skew")
-    void row15() {
+    @DisplayName("an exp just past now is accepted with a wide enough clock skew")
+    void anExpJustPastNowIsAcceptedWithAWideEnoughClockSkew() {
         Map<String, Object> claims = validClaims();
         claims.put("exp", now() - 20);
         JwtVerifier lenient = JwtVerifier.builder(ISSUER)
@@ -208,8 +207,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 16: one second past exp with the default skew is rejected; the default is zero")
-    void row16() {
+    @DisplayName("one second past exp with the default skew is rejected; the default is zero")
+    void oneSecondPastExpWithTheDefaultSkewIsRejectedTheDefaultIsZero() {
         Map<String, Object> claims = validClaims();
         claims.put("exp", now() - 1);
 
@@ -247,20 +246,20 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 17a: an allowed ML-DSA-44 vector verifies")
-    void row17a() {
+    @DisplayName("an allowed ML-DSA-44 vector verifies")
+    void anAllowedMLDSAVectorVerifies() {
         verifyVector(ML_DSA_44);
     }
 
     @Test
-    @DisplayName("row 17b: an allowed ML-DSA-65 vector verifies")
-    void row17b() {
+    @DisplayName("an allowed ML-DSA-65 vector verifies")
+    void anAllowedMLDSA65VectorVerifies() {
         verifyVector(ML_DSA_65);
     }
 
     @Test
-    @DisplayName("row 17c: an allowed ML-DSA-87 vector verifies")
-    void row17c() {
+    @DisplayName("an allowed ML-DSA-87 vector verifies")
+    void anAllowedMLDSA87VectorVerifies() {
         verifyVector(ML_DSA_87);
     }
 
@@ -274,8 +273,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 18: an ML-DSA signature with a bit flipped is invalid")
-    void row18() {
+    @DisplayName("an ML-DSA signature with a bit flipped is invalid")
+    void anMLDSASignatureWithABitFlippedIsInvalid() {
         String[] parts = MlDsaVectors.token(ML_DSA_65).split("\\.");
         byte[] signature = new Base64URL(parts[2]).decode();
         signature[0] ^= 1;
@@ -290,8 +289,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 19: the resolved ML-DSA key must match the token's algorithm")
-    void row19() {
+    @DisplayName("the resolved ML-DSA key must match the token's algorithm")
+    void theResolvedMLDSAKeyMustMatchTheTokenSAlgorithm() {
         PublicKey wrong =
                 MlDsaVectors.keyring(ML_DSA_44).resolve(MlDsaVectors.ISSUER, MlDsaVectors.kid(ML_DSA_44), ML_DSA_44);
         JwtVerifier verifier = vectorVerifier()
@@ -320,8 +319,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 20: the default allowlist rejects ML-DSA before resolving a key")
-    void row20() {
+    @DisplayName("the default allowlist rejects ML-DSA before resolving a key")
+    void theDefaultAllowlistRejectsMLDSABeforeResolvingAKey() {
         JwtVerifier verifier = vectorVerifier().keyring(keyring()).build();
         assertThatThrownBy(() -> verifier.verify(MlDsaVectors.token(ML_DSA_65)))
                 .isInstanceOf(InvalidTokenException.class)
@@ -330,8 +329,8 @@ class JwtSigningAndVerificationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 21: an allowed ES256 token verifies with a P-256 key")
-    void row21() throws Exception {
+    @DisplayName("an allowed ES256 token verifies with a P-256 key")
+    void anAllowedES256TokenVerifiesWithAPKey() throws Exception {
         ECKey ec = new ECKeyGenerator(Curve.P_256).keyID("k1").generate();
         ECKey p384 = new ECKeyGenerator(Curve.P_384).keyID("k1").generate();
         try (StubZone zone = StubZone.start().serveDiscovery()) {

@@ -23,7 +23,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** base.md (spec-version 5), Operational principles: bounded requests, pluggable HTTP, no hidden retries. */
 class BaseBoundedRequestsConformanceTest {
 
     private static final URI ISSUER = URI.create("https://acme.keycard.cloud");

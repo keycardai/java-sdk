@@ -47,10 +47,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * device-authorization.md (spec-version 2), Unit Tests table. Row 22 runs with a test credential
- * that signs a fresh assertion per endpoint, standing in for {@code WebIdentity} until SDK-51 lands
- * it. Row 28's caller deadline has no Java counterpart (cancellation is thread interruption), so
- * the row checks that the fetch timeout bounds a poll.
+ * A fetch timeout bounds a poll; thread interruption cancels polling.
+ * A test credential signs fresh assertions in place of WebIdentity (SDK-51).
  */
 class DeviceAuthorizationConformanceTest {
 
@@ -64,8 +62,8 @@ class DeviceAuthorizationConformanceTest {
             + "\"refresh_token\":\"rt\",\"id_token\":\"idt\",\"scope\":\"openid\"}";
 
     @Test
-    @DisplayName("row 37: discovery Retry-After paces subsequent device authorization calls")
-    void row37() {
+    @DisplayName("discovery Retry-After paces subsequent device authorization calls")
+    void discoveryRetryAfterPacesSubsequentDeviceAuthorizationCalls() {
         try (StubZone zone = zone()) {
             TestClock[] clock = new TestClock[1];
             AtomicBoolean throttle = new AtomicBoolean(true);
@@ -91,8 +89,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 1: a credential, scopes and two resources go on the device authorization request")
-    void row1() {
+    @DisplayName("a credential, scopes and two resources go on the device authorization request")
+    void aCredentialScopesAndTwoResourcesGoOnTheDeviceAuthorizationRequest() {
         try (StubZone zone = zone()) {
             RecordingAuthenticator credential = new RecordingAuthenticator();
             DeviceAuthorizationClient client = client(zone, new TestClock[1], new ArrayList<>())
@@ -114,8 +112,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: a public client sends client_id in the body and no Authorization header")
-    void row2() {
+    @DisplayName("a public client sends client_id in the body and no Authorization header")
+    void aPublicClientSendsClientIdInTheBodyAndNoAuthorizationHeader() {
         try (StubZone zone = zone()) {
             publicClient(zone).requestDeviceAuthorization(List.of(), List.of());
 
@@ -127,8 +125,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: both a credential and a client id, or neither, is a configuration error")
-    void row3() {
+    @DisplayName("both a credential and a client id, or neither, is a configuration error")
+    void bothACredentialAndAClientIdOrNeitherIsAConfigurationError() {
         assertThatThrownBy(() -> DeviceAuthorizationClient.builder(URI.create("https://zone.example"))
                         .credential(new RecordingAuthenticator())
                         .clientId("device-cli")
@@ -140,8 +138,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 34: a WorkloadIdentity without client_id is a configuration error before any request")
-    void row34() {
+    @DisplayName("a WorkloadIdentity without client_id is a configuration error before any request")
+    void aWorkloadIdentityWithoutClientIdIsAConfigurationErrorBeforeAnyRequest() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             assertThatThrownBy(() -> DeviceAuthorizationClient.builder(zone.issuer())
                             .credential(WorkloadIdentity.of(() -> {
@@ -154,8 +152,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: metadata without device_authorization_endpoint is a configuration error with no request")
-    void row4() {
+    @DisplayName("metadata without device_authorization_endpoint is a configuration error with no request")
+    void metadataWithoutDeviceAuthorizationEndpointIsAConfigurationErrorWithNoRequest() {
         try (StubZone zone = StubZone.start()) {
             zone.respond(
                     "GET",
@@ -184,7 +182,7 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 30: device grant rejects missing or insecure endpoints before using them")
+    @DisplayName("device grant rejects missing or insecure endpoints before using them")
     void rejectsMissingOrInsecureEndpoints() {
         try (StubZone zone = StubZone.start()) {
             DeviceAuthorization authorization = new DeviceAuthorization(
@@ -224,8 +222,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: a missing interval is 5 seconds, and expires_at is the clock's time plus expires_in")
-    void row5() {
+    @DisplayName("a missing interval is 5 seconds, and expires_at is the clock's time plus expires_in")
+    void aMissingIntervalIsSecondsAndExpiresAtIsTheClockSTimePlusExpiresIn() {
         try (StubZone zone = zone()) {
             zone.respond(
                     "POST",
@@ -246,8 +244,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: a response missing user_code is invalid_response")
-    void row6() {
+    @DisplayName("a response missing user_code is invalid_response")
+    void aResponseMissingUserCodeIsInvalidResponse() {
         try (StubZone zone = zone()) {
             zone.respond(
                     "POST",
@@ -264,8 +262,8 @@ class DeviceAuthorizationConformanceTest {
 
     @Test
     @DisplayName(
-            "row 7: poll once sends the device_code grant with the same client authentication and no resource or scope")
-    void row7() {
+            "poll once sends the device_code grant with the same client authentication and no resource or scope")
+    void pollOnceSendsTheDeviceCodeGrantWithTheSameClientAuthenticationAndNoResourceOrScope() {
         try (StubZone zone = zone()) {
             zone.respond("POST", StubZone.TOKEN_PATH, 200, TOKEN);
             RecordingAuthenticator credential = new RecordingAuthenticator();
@@ -287,8 +285,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8: authorization_pending twice, then a token: three polls, each after the interval")
-    void row8() throws Exception {
+    @DisplayName("authorization_pending twice, then a token: three polls, each after the interval")
+    void authorizationPendingTwiceThenATokenThreePollsEachAfterTheInterval() throws Exception {
         try (StubZone zone = zone()) {
             script(zone, pending(), pending(), StubResponse.json(200, TOKEN));
             List<Duration> waits = new ArrayList<>();
@@ -305,8 +303,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 9: slow_down adds 5 seconds to this and every later wait")
-    void row9() throws Exception {
+    @DisplayName("slow_down adds 5 seconds to this and every later wait")
+    void slowDownAddsSecondsToThisAndEveryLaterWait() throws Exception {
         try (StubZone zone = zone()) {
             script(zone, error(400, "slow_down"), pending(), StubResponse.json(200, TOKEN));
             List<Duration> waits = new ArrayList<>();
@@ -320,8 +318,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 10: access_denied stops the loop and is not retryable")
-    void row10() {
+    @DisplayName("access_denied stops the loop and is not retryable")
+    void accessDeniedStopsTheLoopAndIsNotRetryable() {
         try (StubZone zone = zone()) {
             script(zone, error(400, "access_denied"));
             DeviceAuthorizationClient client = publicClient(zone);
@@ -337,8 +335,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 11: when the clock passes expires_at while pending, the loop stops with expired_token")
-    void row11() {
+    @DisplayName("when the clock passes expires_at while pending, the loop stops with expired_token")
+    void whenTheClockPassesExpiresAtWhilePendingTheLoopStopsWithExpiredToken() {
         try (StubZone zone = zone()) {
             zone.respond(
                     "POST",
@@ -362,8 +360,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 11a: a wait that runs past expires_at ends with expired_token, without authenticating or polling")
-    void row11a() {
+    @DisplayName("a wait that runs past expires_at ends with expired_token, without authenticating or polling")
+    void aWaitThatRunsPastExpiresAtEndsWithExpiredTokenWithoutAuthenticatingOrPolling() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond(
                     "POST",
@@ -404,8 +402,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12: expired_token or invalid_grant from the server stops the loop, not retryable")
-    void row12() {
+    @DisplayName("expired_token or invalid_grant from the server stops the loop, not retryable")
+    void expiredTokenOrInvalidGrantFromTheServerStopsTheLoopNotRetryable() {
         for (String code : List.of("expired_token", "invalid_grant")) {
             try (StubZone zone = zone()) {
                 script(zone, error(400, code));
@@ -422,8 +420,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 13: a network error exposes twice the interval, a 5xx the interval, and neither polls again")
-    void row13() {
+    @DisplayName("a network error exposes twice the interval, a 5xx the interval, and neither polls again")
+    void aNetworkErrorExposesTwiceTheIntervalAXxTheIntervalAndNeitherPollsAgain() {
         try (StubZone zone = zone()) {
             DeviceAuthorizationClient failing = client(zone, new TestClock[1], new ArrayList<>())
                     .clientId("device-cli")
@@ -450,8 +448,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 14: interrupted during a wait, the loop throws InterruptedException and sends nothing more")
-    void row14() {
+    @DisplayName("interrupted during a wait, the loop throws InterruptedException and sends nothing more")
+    void interruptedDuringAWaitTheLoopThrowsInterruptedExceptionAndSendsNothingMore() {
         try (StubZone zone = zone()) {
             zone.respondWith("POST", StubZone.TOKEN_PATH, r -> pending());
             int[] sleeps = {0};
@@ -471,8 +469,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 15: an authorization rebuilt from persisted fields polls with its device code")
-    void row15() throws Exception {
+    @DisplayName("an authorization rebuilt from persisted fields polls with its device code")
+    void anAuthorizationRebuiltFromPersistedFieldsPollsWithItsDeviceCode() throws Exception {
         try (StubZone zone = zone()) {
             zone.respond("POST", StubZone.TOKEN_PATH, 200, TOKEN);
             TestClock[] clock = new TestClock[1];
@@ -497,8 +495,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 38: device code is absent from display and kept on the record for persistence")
-    void row38() throws Exception {
+    @DisplayName("device code is absent from display and kept on the record for persistence")
+    void deviceCodeIsAbsentFromDisplayAndKeptOnTheRecordForPersistence() throws Exception {
         DeviceAuthorization authorization = new DeviceAuthorization(
                 "secret-device-code",
                 "public-user-code",
@@ -521,8 +519,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 16: slow_down, then a network error, exposes 2 x (interval + 5) with the network error as cause")
-    void row16() {
+    @DisplayName("slow_down, then a network error, exposes 2 x (interval + 5) with the network error as cause")
+    void slowDownThenANetworkErrorExposesXIntervalWithTheNetworkErrorAsCause() {
         try (StubZone zone = zone()) {
             zone.respond("POST", StubZone.TOKEN_PATH, error(400, "slow_down"));
             KeycardHttpTransport real = KeycardHttpTransport.create();
@@ -549,8 +547,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 17: a 429 stops the loop, exposes the interval undoubled, with the HTTP error as cause")
-    void row17() {
+    @DisplayName("a 429 stops the loop, exposes the interval undoubled, with the HTTP error as cause")
+    void aStopsTheLoopExposesTheIntervalUndoubledWithTheHTTPErrorAsCause() {
         try (StubZone zone = zone()) {
             zone.respond("POST", StubZone.TOKEN_PATH, new StubResponse(429, Map.of(), ""));
             DeviceAuthorizationClient client = publicClient(zone);
@@ -570,8 +568,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 18: resuming with the interval from row 16's error waits that long first")
-    void row18() throws Exception {
+    @DisplayName("resuming with the interval from the previous polling error waits that long first")
+    void resumingWithTheIntervalFromRowSErrorWaitsThatLongFirst() throws Exception {
         try (StubZone zone = zone()) {
             zone.respond("POST", StubZone.TOKEN_PATH, 200, TOKEN);
             List<Duration> waits = new ArrayList<>();
@@ -586,8 +584,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 19: an interval below the authorization's is a configuration error with no request")
-    void row19() {
+    @DisplayName("an interval below the authorization's is a configuration error with no request")
+    void anIntervalBelowTheAuthorizationSIsAConfigurationErrorWithNoRequest() {
         try (StubZone zone = zone()) {
             DeviceAuthorizationClient client = publicClient(zone);
             DeviceAuthorization authorization = client.requestDeviceAuthorization(List.of(), List.of());
@@ -600,8 +598,8 @@ class DeviceAuthorizationConformanceTest {
 
     @Test
     @DisplayName(
-            "row 20: interrupted while a poll is in flight, the loop throws InterruptedException and sends nothing more")
-    void row20() throws Exception {
+            "interrupted while a poll is in flight, the loop throws InterruptedException and sends nothing more")
+    void interruptedWhileAPollIsInFlightTheLoopThrowsInterruptedExceptionAndSendsNothingMore() throws Exception {
         try (StubZone zone = zone()) {
             CountDownLatch arrived = new CountDownLatch(1);
             CountDownLatch release = new CountDownLatch(1);
@@ -638,8 +636,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 21: an interval longer than the time left ends with expired_token, without waiting or polling")
-    void row21() {
+    @DisplayName("an interval longer than the time left ends with expired_token, without waiting or polling")
+    void anIntervalLongerThanTheTimeLeftEndsWithExpiredTokenWithoutWaitingOrPolling() {
         try (StubZone zone = zone()) {
             List<Duration> waits = new ArrayList<>();
             DeviceAuthorizationClient client =
@@ -656,8 +654,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 22: each request gets its own assertion, audienced to the endpoint it goes to")
-    void row22() throws Exception {
+    @DisplayName("each request gets its own assertion, audienced to the endpoint it goes to")
+    void eachRequestGetsItsOwnAssertionAudiencedToTheEndpointItGoesTo() throws Exception {
         try (StubZone zone = zone()) {
             script(zone, pending(), StubResponse.json(200, TOKEN));
             RecordingAuthenticator credential = new RecordingAuthenticator();
@@ -683,8 +681,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 23: a credential without client authentication is a configuration error")
-    void row23() {
+    @DisplayName("a credential without client authentication is a configuration error")
+    void aCredentialWithoutClientAuthenticationIsAConfigurationError() {
         Credential exchangeOnly = new Credential() {
             @Override
             public TokenExchangeRequest prepareTokenExchangeRequest(TokenExchangeContext context) {
@@ -697,8 +695,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 24: with two resources, the token is returned without being tied to either")
-    void row24() throws Exception {
+    @DisplayName("with two resources, the token is returned without being tied to either")
+    void withTwoResourcesTheTokenIsReturnedWithoutBeingTiedToEither() throws Exception {
         try (StubZone zone = zone()) {
             zone.respond(
                     "POST",
@@ -716,8 +714,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 25: an interval of 0, -1 or \"5\" is invalid_response")
-    void row25() {
+    @DisplayName("an interval of 0, -1 or \"5\" is invalid_response")
+    void anIntervalOfOrIsInvalidResponse() {
         for (String interval : List.of("0", "-1", "\"5\"")) {
             try (StubZone zone = zone()) {
                 zone.respond(
@@ -737,8 +735,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 26: a 503 with temporarily_unavailable exposes the interval with the OAuth error as cause")
-    void row26() {
+    @DisplayName("a 503 with temporarily_unavailable exposes the interval with the OAuth error as cause")
+    void aWithTemporarilyUnavailableExposesTheIntervalWithTheOAuthErrorAsCause() {
         try (StubZone zone = zone()) {
             zone.respond("POST", StubZone.TOKEN_PATH, error(503, "temporarily_unavailable"));
             DeviceAuthorizationClient client = publicClient(zone);
@@ -757,8 +755,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 27: a credential failing on a poll is returned as is, without an interval")
-    void row27() {
+    @DisplayName("a credential failing on a poll is returned as is, without an interval")
+    void aCredentialFailingOnAPollIsReturnedAsIsWithoutAnInterval() {
         try (StubZone zone = zone()) {
             KeycardException broken = new KeycardException("the token source is unavailable");
             URI tokenEndpoint = zone.url(StubZone.TOKEN_PATH);
@@ -781,8 +779,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 28: the fetch timeout bounds a poll that never answers; it's a network error at 2 x interval")
-    void row28() {
+    @DisplayName("the fetch timeout bounds a poll that never answers; it's a network error at 2 x interval")
+    void fetchTimeoutBoundsAnUnansweredPollAndReportsThePollingInterval() {
         try (StubZone zone = zone()) {
             CountDownLatch release = new CountDownLatch(1);
             zone.respondWith("POST", StubZone.TOKEN_PATH, r -> {
@@ -816,8 +814,8 @@ class DeviceAuthorizationConformanceTest {
     // --- helpers ---------------------------------------------------------------------------
 
     @Test
-    @DisplayName("row 39: device authorization sends offline_access only when listed")
-    void row39() {
+    @DisplayName("device authorization sends offline_access only when listed")
+    void deviceAuthorizationSendsOfflineAccessOnlyWhenListed() {
         try (StubZone zone = zone()) {
             DeviceAuthorizationClient client = publicClient(zone);
             client.requestDeviceAuthorization(List.of("openid", "offline_access"), List.of());
@@ -832,8 +830,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 40: device poll reports granted scopes independently of the refresh token")
-    void row40() {
+    @DisplayName("device poll reports granted scopes independently of the refresh token")
+    void devicePollReportsGrantedScopesIndependentlyOfTheRefreshToken() {
         try (StubZone zone = zone()) {
             DeviceAuthorizationClient client = publicClient(zone);
             script(
@@ -855,8 +853,8 @@ class DeviceAuthorizationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 41: refreshing a device grant does not infer an omitted scope")
-    void row41() {
+    @DisplayName("refreshing a device grant does not infer an omitted scope")
+    void refreshingADeviceGrantDoesNotInferAnOmittedScope() {
         try (StubZone zone = zone()) {
             DeviceAuthorizationClient device = publicClient(zone);
             script(

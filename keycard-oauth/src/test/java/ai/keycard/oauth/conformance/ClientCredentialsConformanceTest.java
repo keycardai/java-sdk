@@ -39,7 +39,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** client-credentials.md (spec-version 4), Unit Tests table. */
 class ClientCredentialsConformanceTest {
 
     private static final String TOKEN_JSON =
@@ -67,7 +66,7 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 13: supplied metadata bypasses discovery and selects the credential issuer")
+    @DisplayName("supplied metadata bypasses discovery and selects the credential issuer")
     void suppliedMetadataAuthenticates() {
         URI withSlash = URI.create(SUPPLIED_ISSUER + "/");
         for (boolean explicitIssuer : List.of(false, true)) {
@@ -94,7 +93,7 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 14: mismatched issuers are configuration errors")
+    @DisplayName("mismatched issuers are configuration errors")
     void suppliedIssuerMismatch() {
         assertThatThrownBy(() -> ClientCredentialsClient.builder(URI.create("https://other.example"))
                         .metadata(suppliedMetadata(SUPPLIED_ENDPOINT))
@@ -103,7 +102,7 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 15: supplied metadata must have a token endpoint")
+    @DisplayName("supplied metadata must have a token endpoint")
     void suppliedEndpointMissing() {
         assertThatThrownBy(() -> ClientCredentialsClient.builder()
                         .metadata(suppliedMetadata(null))
@@ -112,7 +111,7 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 16: issuer-only clients discover once within the TTL")
+    @DisplayName("issuer-only clients discover once within the TTL")
     void issuerOnlyCachesDiscovery() {
         List<String> calls = new ArrayList<>();
         var client = ClientCredentialsClient.builder(SUPPLIED_ISSUER)
@@ -136,7 +135,7 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 17: rejects an insecure supplied token endpoint")
+    @DisplayName("rejects an insecure supplied token endpoint")
     void suppliedEndpointInsecure() {
         assertThatThrownBy(() -> ClientCredentialsClient.builder()
                         .metadata(suppliedMetadata(URI.create("http://endpoint.example/custom")))
@@ -145,7 +144,7 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 17a: posts to a supplied loopback HTTP endpoint")
+    @DisplayName("posts to a supplied loopback HTTP endpoint")
     void suppliedLoopbackEndpoint() {
         URI endpoint = URI.create("http://127.0.0.1/custom");
         List<URI> calls = new ArrayList<>();
@@ -163,7 +162,7 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 17b: surfaces a token redirect as a typed HTTP error")
+    @DisplayName("surfaces a token redirect as a typed HTTP error")
     void suppliedRedirectIsHttpError() {
         List<URI> calls = new ArrayList<>();
         var client = ClientCredentialsClient.builder()
@@ -185,8 +184,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 1: a request with a scope sends grant_type=client_credentials and scope")
-    void row1() {
+    @DisplayName("a request with a scope sends grant_type=client_credentials and scope")
+    void aRequestWithAScopeSendsGrantTypeClientCredentialsAndScope() {
         try (StubZone zone = zone()) {
             client(zone)
                     .requestToken(ClientCredentialsRequest.builder()
@@ -205,8 +204,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: a resource is form-encoded in the body")
-    void row2() {
+    @DisplayName("a resource is form-encoded in the body")
+    void aResourceIsFormEncodedInTheBody() {
         try (StubZone zone = zone()) {
             client(zone)
                     .requestToken(ClientCredentialsRequest.builder()
@@ -219,8 +218,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: a shared-secret client sends an HTTP Basic Authorization header")
-    void row3() {
+    @DisplayName("a shared-secret client sends an HTTP Basic Authorization header")
+    void aSharedSecretClientSendsAnHTTPBasicAuthorizationHeader() {
         try (StubZone zone = zone()) {
             client(zone).requestToken();
 
@@ -233,8 +232,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: client_assertion and client_assertion_type are form-encoded in the body")
-    void row4() {
+    @DisplayName("client_assertion and client_assertion_type are form-encoded in the body")
+    void clientAssertionAndClientAssertionTypeAreFormEncodedInTheBody() {
         try (StubZone zone = zone()) {
             ClientCredentialsClient.builder(zone.issuer())
                     .build()
@@ -252,8 +251,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4a: client_assertion, client_assertion_type and client_id are form-encoded; no Basic")
-    void row4a() {
+    @DisplayName("client_assertion, client_assertion_type and client_id are form-encoded; no Basic")
+    void clientAssertionClientAssertionTypeAndClientIdAreFormEncodedNoBasic() {
         try (StubZone zone = zone()) {
             client(zone)
                     .requestToken(ClientCredentialsRequest.builder()
@@ -272,8 +271,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4a: client_id without client_assertion is a configuration error before any request")
-    void row4aWithoutAssertion() {
+    @DisplayName("client_id without client_assertion is a configuration error before any request")
+    void clientIdWithoutClientAssertionIsAConfigurationErrorBeforeAnyRequest() {
         try (StubZone zone = zone()) {
             assertThatThrownBy(() -> ClientCredentialsRequest.builder()
                             .clientId("app-cred-1")
@@ -284,8 +283,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4a: an empty client_id is a configuration error before any request")
-    void row4aEmptyClientId() {
+    @DisplayName("an empty client_id is a configuration error before any request")
+    void anEmptyClientIdIsAConfigurationErrorBeforeAnyRequest() {
         try (StubZone zone = zone()) {
             assertThatThrownBy(() -> ClientCredentialsRequest.builder()
                             .clientAssertion("eyJ.assertion.sig", TokenTypes.JWT_BEARER_ASSERTION)
@@ -330,8 +329,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: a 2xx response parses into access_token, token_type, expires_in and scope")
-    void row5() {
+    @DisplayName("a 2xx response parses into access_token, token_type, expires_in and scope")
+    void aXxResponseParsesIntoAccessTokenTokenTypeExpiresInAndScope() {
         try (StubZone zone = zone()) {
             TokenResponse token = client(zone).requestToken();
 
@@ -344,8 +343,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: an OAuth error response is a typed error carrying error and error_description")
-    void row6() {
+    @DisplayName("an OAuth error response is a typed error carrying error and error_description")
+    void anOAuthErrorResponseIsATypedErrorCarryingErrorAndErrorDescription() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond(
                     "POST",
@@ -371,16 +370,16 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6a: preserves the denial reason separately from the description")
-    void row6a() {
+    @DisplayName("preserves the denial reason separately from the description")
+    void preservesTheDenialReasonSeparatelyFromTheDescription() {
         assertDenialReason(
                 "{\"error\":\"access_denied\",\"error_description\":\"Denied\",\"reason\":\"custom_denial\"}",
                 "custom_denial");
     }
 
     @Test
-    @DisplayName("row 6b: leaves an omitted reason null without changing retryability")
-    void row6b() {
+    @DisplayName("leaves an omitted reason null without changing retryability")
+    void leavesAnOmittedReasonNullWithoutChangingRetryability() {
         assertDenialReason("{\"error\":\"access_denied\",\"error_description\":\"Denied\"}", null);
     }
 
@@ -399,8 +398,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: a non-OAuth error body is an HTTP error")
-    void row6NonOAuthBody() {
+    @DisplayName("a non-OAuth error body is an HTTP error")
+    void aNonOAuthErrorBodyIsAnHTTPError() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("POST", StubZone.TOKEN_PATH, new StubResponse(502, Map.of(), "<html>bad gateway</html>"));
 
@@ -414,8 +413,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: a 2xx response without an access token is a retryable invalid_response")
-    void row6MissingAccessToken() {
+    @DisplayName("a 2xx response without an access token is a retryable invalid_response")
+    void aXxResponseWithoutAnAccessTokenIsARetryableInvalidResponse() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             for (String body : List.of("{\"token_type\":\"Bearer\"}", "not json", "{\"access_token\":\"\"}")) {
                 zone.respond("POST", StubZone.TOKEN_PATH, 200, body);
@@ -431,7 +430,7 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: token_type defaults to Bearer when the server omits it")
+    @DisplayName("token_type defaults to Bearer when the server omits it")
     void tokenTypeDefault() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("POST", StubZone.TOKEN_PATH, 200, "{\"access_token\":\"at\"}");
@@ -445,8 +444,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 7: a discovery network error paces the next discovery request")
-    void row7() {
+    @DisplayName("a discovery network error paces the next discovery request")
+    void aDiscoveryNetworkErrorPacesTheNextDiscoveryRequest() {
         AtomicInteger discoveries = new AtomicInteger();
         KeycardHttpTransport transport = request -> {
             if (request.uri().getPath().startsWith("/.well-known")) {
@@ -473,8 +472,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8: discovery 404 is a typed error; a call after negative_ttl discovers again")
-    void row8() {
+    @DisplayName("discovery 404 is a typed error; a call after negative_ttl discovers again")
+    void discoveryIsATypedErrorACallAfterNegativeTtlDiscoversAgain() {
         try (StubZone zone = StubZone.start()) {
             zone.respond("GET", StubZone.DISCOVERY_PATH, 404, "{}");
             ClientCredentialsClient client = client(zone);
@@ -495,8 +494,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 9: a call cancelled during discovery doesn't stop the next call from discovering and succeeding")
-    void row9() throws Exception {
+    @DisplayName("a call cancelled during discovery doesn't stop the next call from discovering and succeeding")
+    void aCallCancelledDuringDiscoveryDoesnTStopTheNextCallFromDiscoveringAndSucceeding() throws Exception {
         AtomicInteger discoveries = new AtomicInteger();
         CountDownLatch entered = new CountDownLatch(1);
         KeycardHttpTransport transport = request -> {
@@ -539,8 +538,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 10: concurrent cold-cache calls make a single discovery request")
-    void row10() throws Exception {
+    @DisplayName("concurrent cold-cache calls make a single discovery request")
+    void concurrentColdCacheCallsMakeASingleDiscoveryRequest() throws Exception {
         AtomicInteger discoveries = new AtomicInteger();
         CountDownLatch release = new CountDownLatch(1);
         KeycardHttpTransport transport = request -> {
@@ -580,8 +579,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 11: a call after discovery_ttl discovers again")
-    void row11() {
+    @DisplayName("a call after discovery_ttl discovers again")
+    void aCallAfterDiscoveryTtlDiscoversAgain() {
         try (StubZone zone = zone()) {
             ClientCredentialsClient client = client(zone);
 
@@ -598,8 +597,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12: metadata without token_endpoint is a typed error, remembered for at most negative_ttl")
-    void row12() {
+    @DisplayName("metadata without token_endpoint is a typed error, remembered for at most negative_ttl")
+    void metadataWithoutTokenEndpointIsATypedErrorRememberedForAtMostNegativeTtl() {
         try (StubZone zone = StubZone.start()) {
             zone.respond("GET", StubZone.DISCOVERY_PATH, 200, "{\"issuer\":\"" + zone.issuer() + "\"}");
             ClientCredentialsClient client = client(zone);
@@ -660,8 +659,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5a: a Keycard-API-Key response keeps token_type and method as received")
-    void row5a() {
+    @DisplayName("a Keycard-API-Key response keeps token_type and method as received")
+    void aKeycardAPIKeyResponseKeepsTokenTypeAndMethodAsReceived() {
         TokenResponse token = requestToken("{\"access_token\":\"k\",\"token_type\":\"Keycard-API-Key\","
                 + "\"method\":{\"in\":\"header\",\"name\":\"X-API-Key\"}}");
 
@@ -670,8 +669,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5b: a Keycard-Password response keeps token_type, username and method as received")
-    void row5b() {
+    @DisplayName("a Keycard-Password response keeps token_type, username and method as received")
+    void aKeycardPasswordResponseKeepsTokenTypeUsernameAndMethodAsReceived() {
         TokenResponse token = requestToken("{\"access_token\":\"pw\",\"token_type\":\"Keycard-Password\","
                 + "\"username\":\"client-id\",\"method\":{\"username\":{\"in\":\"header\",\"name\":\"X-User\"},"
                 + "\"password\":{\"in\":\"query\",\"name\":\"secret\"}}}");
@@ -686,8 +685,8 @@ class ClientCredentialsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5c: a Basic response keeps token_type and user_id")
-    void row5c() {
+    @DisplayName("a Basic response keeps token_type and user_id")
+    void aBasicResponseKeepsTokenTypeAndUserId() {
         TokenResponse token =
                 requestToken("{\"access_token\":\"pw\",\"token_type\":\"Basic\",\"user_id\":\"svc-user\"}");
 

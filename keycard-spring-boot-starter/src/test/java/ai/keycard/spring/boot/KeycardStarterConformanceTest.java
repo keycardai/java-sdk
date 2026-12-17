@@ -55,9 +55,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 /**
- * The starter against FRAMEWORK-INTEGRATIONS.md's checklist: the bearer HTTP contract (P8),
- * standards-named metadata (P7), and the grant-decorator Unit Tests table through {@link
- * KeycardGrant}.
+ * Bearer authentication, OAuth metadata endpoints, and delegated access through {@link KeycardGrant}.
  */
 class KeycardStarterConformanceTest {
 
@@ -67,7 +65,7 @@ class KeycardStarterConformanceTest {
     private static final String MAIL = "https://mail.example";
 
     @Test
-    @DisplayName("row 18 (Spring): the configured owner credential checks the original token before the handler")
+    @DisplayName("the configured owner credential checks the original token before the handler")
     void introspectionActive() {
         withIntrospectionApp(DefaultChain.class, "true", (zone, mvc) -> {
             String token = token(IntrospectionStub.issuer(zone), "read", AUDIENCE + "/me");
@@ -82,7 +80,7 @@ class KeycardStarterConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 19 and 22 (Spring): the same token is checked again and can become inactive")
+    @DisplayName("the same token is checked again and can become inactive")
     void introspectionInactive() {
         withIntrospectionApp(DefaultChain.class, "true", (zone, mvc) -> {
             String token = token(IntrospectionStub.issuer(zone), "read", AUDIENCE + "/me");
@@ -100,7 +98,7 @@ class KeycardStarterConformanceTest {
     }
 
     @Test
-    @DisplayName("row 20 (Spring): an introspection failure returns 503 without a challenge")
+    @DisplayName("an introspection failure returns 503 without a challenge")
     void introspectionUnavailable() {
         withIntrospectionApp(DefaultChain.class, "true", (zone, mvc) -> {
             zone.respond("POST", PATH, 401, "{\"error\":\"invalid_client\"}");
@@ -157,7 +155,7 @@ class KeycardStarterConformanceTest {
     }
 
     @Test
-    @DisplayName("row 21 (Spring): invalid local tokens and default or disabled introspection make no call")
+    @DisplayName("invalid local tokens and default or disabled introspection make no call")
     void introspectionSkipped() {
         withIntrospectionApp(DefaultChain.class, "true", (zone, mvc) -> {
             assertThat(perform(mvc, "/me", token(IntrospectionStub.issuer(zone), "read", AUDIENCE))
@@ -194,7 +192,7 @@ class KeycardStarterConformanceTest {
     }
 
     @Test
-    @DisplayName("row 23 (Spring): a credential without client authentication fails at startup")
+    @DisplayName("a credential without client authentication fails at startup")
     void introspectionCredentialsRequired() {
         try (StubZone zone = zone()) {
             runner(zone)
@@ -212,7 +210,7 @@ class KeycardStarterConformanceTest {
     }
 
     @Test
-    @DisplayName("row 25 (Spring): Spring authorization checks required scope before introspection")
+    @DisplayName("Spring authorization checks required scope before introspection")
     void introspectionAfterScopes() {
         withIntrospectionApp(ScopedChain.class, "true", (zone, mvc) -> {
             URI issuer = IntrospectionStub.issuer(zone);
@@ -373,7 +371,7 @@ class KeycardStarterConformanceTest {
     }
 
     @Test
-    @DisplayName("row 26 (Spring): the configured signing algorithm list restricts bearer verification")
+    @DisplayName("the configured signing algorithm list restricts bearer verification")
     void algorithms() {
         withApp(
                 DefaultChain.class,
@@ -413,7 +411,7 @@ class KeycardStarterConformanceTest {
     }
 
     @Test
-    @DisplayName("row 7 (bearer middleware): an empty legacy audience property behaves like omission")
+    @DisplayName("an empty legacy audience property behaves like omission")
     void emptyLegacyAudience() {
         withApp(
                 DefaultChain.class,
@@ -429,7 +427,7 @@ class KeycardStarterConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8e (bearer middleware): an empty audience property cannot enable multi-resource mode")
+    @DisplayName("an empty audience property cannot enable multi-resource mode")
     void emptyMultiResourceAudience() {
         try (StubZone zone = zone()) {
             runner(zone)
@@ -443,7 +441,7 @@ class KeycardStarterConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 1, 8, 12 and metadata row 7 (bearer middleware): configured resource binds Spring end to end")
+    @DisplayName("configured resource binds Spring end to end")
     void explicitResource() {
         String identifier = AUDIENCE + "/me";
         String metadata = "/.well-known/oauth-protected-resource/me";
@@ -515,7 +513,7 @@ class KeycardStarterConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8g (bearer middleware): Spring unrestricted mode never advertises protected-resource discovery")
+    @DisplayName("Spring unrestricted mode never advertises protected-resource discovery")
     void explicitUnrestricted() {
         withApp(
                 DefaultChain.class,
@@ -559,8 +557,8 @@ class KeycardStarterConformanceTest {
     }
 
     @Test
-    @DisplayName("grant row 1: two resources exchange; the handler gets an AccessContext with both")
-    void grantRow1() throws Exception {
+    @DisplayName("two resources exchange; the handler gets an AccessContext with both")
+    void grantExchangesBothResourcesAndExposesThemToTheHandler() throws Exception {
         withApp(DefaultChain.class, (zone, mvc) -> {
             String caller = token(zone, "read", AUDIENCE);
             MvcResult result = perform(mvc, "/both", caller);
@@ -575,8 +573,8 @@ class KeycardStarterConformanceTest {
     }
 
     @Test
-    @DisplayName("grant row 2: a failed exchange is recorded and the handler still runs")
-    void grantRow2() throws Exception {
+    @DisplayName("a failed exchange is recorded and the handler still runs")
+    void grantRecordsAFailedExchangeAndStillRunsTheHandler() throws Exception {
         withApp(DefaultChain.class, (zone, mvc) -> {
             zone.respondWith(
                     "POST",
@@ -591,7 +589,7 @@ class KeycardStarterConformanceTest {
     }
 
     @Test
-    @DisplayName("grant rows 3 and 5: a class grant and a method grant union into one context")
+    @DisplayName("a class grant and a method grant union into one context")
     void grantStacked() throws Exception {
         withApp(DefaultChain.class, (zone, mvc) -> {
             MvcResult result = perform(mvc, "/stacked/mail", token(zone, "read", AUDIENCE));

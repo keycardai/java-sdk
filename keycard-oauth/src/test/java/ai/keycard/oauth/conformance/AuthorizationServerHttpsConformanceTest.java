@@ -37,7 +37,6 @@ import java.util.function.BiConsumer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** base.md (spec-version 21), authorization server URLs. */
 class AuthorizationServerHttpsConformanceTest {
     private static final URI ISSUER = URI.create("https://zone.example");
     private static final URI CLEARTEXT = URI.create("http://zone.example");
@@ -134,7 +133,7 @@ class AuthorizationServerHttpsConformanceTest {
                             .introspectToken("token")));
 
     @Test
-    @DisplayName("row 12: every capability rejects a non-loopback HTTP issuer before any request")
+    @DisplayName("every capability rejects a non-loopback HTTP issuer before any request")
     void rejectsNonLoopbackIssuer() {
         KeycardHttpTransport noRequests = request -> {
             throw new AssertionError("unexpected request: " + request.uri());
@@ -163,7 +162,7 @@ class AuthorizationServerHttpsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12a: every capability rejects a non-loopback HTTP endpoint before using it")
+    @DisplayName("every capability rejects a non-loopback HTTP endpoint before using it")
     void rejectsNonLoopbackEndpoint() {
         for (Operation operation : OPERATIONS) {
             List<URI> requests = new ArrayList<>();
@@ -194,7 +193,7 @@ class AuthorizationServerHttpsConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12b: every capability uses HTTP loopback issuers and their endpoints")
+    @DisplayName("every capability uses HTTP loopback issuers and their endpoints")
     void acceptsLoopbackIssuersAndEndpoints() throws Exception {
         String jwks =
                 new JWKSet(new RSAKeyGenerator(2048).keyID("key").generate().toPublicJWK()).toString();

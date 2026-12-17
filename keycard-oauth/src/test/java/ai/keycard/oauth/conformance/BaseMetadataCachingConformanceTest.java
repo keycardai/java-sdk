@@ -33,10 +33,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/**
- * base.md (spec-version 5), Operational principles: discovery once per zone, metadata failures are
- * not sticky, and no global state.
- */
+/** Discovery is cached per zone, but transient metadata failures do not stick. */
 class BaseMetadataCachingConformanceTest {
 
     private static final URI ISSUER = URI.create("https://acme.keycard.cloud");
@@ -71,7 +68,7 @@ class BaseMetadataCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: 5xx responses are paced; a 429 without Retry-After is not")
+    @DisplayName("5xx responses are paced; a 429 without Retry-After is not")
     void transientHttpFailuresAreNotCached() {
         for (int status : List.of(503, 500, 429)) {
             try (StubZone zone = StubZone.start()) {
@@ -92,7 +89,7 @@ class BaseMetadataCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: network failures use jittered exponential delays capped at 30 seconds")
+    @DisplayName("network failures use jittered exponential delays capped at 30 seconds")
     void networkFailuresAreNotCached() {
         AtomicInteger calls = new AtomicInteger();
         KeycardHttpTransport transport = request -> {
@@ -117,7 +114,7 @@ class BaseMetadataCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: Retry-After seconds and dates gate requests, capped at 60 seconds")
+    @DisplayName("Retry-After seconds and dates gate requests, capped at 60 seconds")
     void retryAfter() {
         for (int status : List.of(429, 503)) {
             for (long delay : List.of(5L, 120L)) {
@@ -136,7 +133,7 @@ class BaseMetadataCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: a malformed HTTP-date on a 429 does not pace the next fetch")
+    @DisplayName("a malformed HTTP-date on a 429 does not pace the next fetch")
     void rejectsMalformedRetryAfterDates() {
         for (String header : List.of(
                 "Tue, 10 Nov 2026 12:01 GMT",
@@ -157,7 +154,7 @@ class BaseMetadataCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: an invalidated transient failure does not pace the next fetch")
+    @DisplayName("an invalidated transient failure does not pace the next fetch")
     void invalidationDiscardsPendingFailure() {
         for (int status : List.of(400, 503)) {
             AtomicInteger calls = new AtomicInteger();
@@ -180,7 +177,7 @@ class BaseMetadataCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: invalidating one issuer preserves another issuer's pending retry")
+    @DisplayName("invalidating one issuer preserves another issuer's pending retry")
     void invalidationPreservesOtherIssuersPendingRetry() {
         AtomicInteger calls = new AtomicInteger();
         AtomicReference<AuthorizationServerMetadataCache> cacheRef = new AtomicReference<>();
@@ -200,7 +197,7 @@ class BaseMetadataCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: retry pacing evicts the oldest issuer when its cache is full")
+    @DisplayName("retry pacing evicts the oldest issuer when its cache is full")
     void boundsRetryCache() {
         AtomicInteger calls = new AtomicInteger();
         AuthorizationServerMetadataCache cache = cache(
@@ -240,7 +237,7 @@ class BaseMetadataCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: a successful fetch resets the backoff for the next refresh")
+    @DisplayName("a successful fetch resets the backoff for the next refresh")
     void successResetsBackoff() {
         AtomicInteger calls = new AtomicInteger();
         AuthorizationServerMetadataCache cache = cache(
@@ -266,7 +263,7 @@ class BaseMetadataCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: deterministic failures (other 4xx, malformed, issuer mismatch) use negative_ttl only")
+    @DisplayName("deterministic failures (other 4xx, malformed, issuer mismatch) use negative_ttl only")
     void deterministicFailuresAreCachedForNegativeTtl() {
         for (String body : List.of("<html>", "{\"issuer\":\"https://other.example\"}")) {
             try (StubZone zone = StubZone.start()) {
@@ -390,7 +387,7 @@ class BaseMetadataCachingConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: one caller's interruption does not poison the shared fetch for the others")
+    @DisplayName("one caller's interruption does not poison the shared fetch for the others")
     void fetcherInterruptionDoesNotPoisonWaiters() throws Exception {
         AtomicInteger calls = new AtomicInteger();
         CountDownLatch entered = new CountDownLatch(1);

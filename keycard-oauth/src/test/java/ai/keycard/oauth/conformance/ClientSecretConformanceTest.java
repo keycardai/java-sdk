@@ -17,7 +17,6 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** client-secret.md (spec-version 2), Unit Tests table. */
 class ClientSecretConformanceTest {
 
     private static final URI ACME = URI.create("https://acme.keycard.cloud");
@@ -25,8 +24,8 @@ class ClientSecretConformanceTest {
     private static final URI TOKEN = URI.create("https://acme.keycard.cloud/oauth/token");
 
     @Test
-    @DisplayName("row 1: a single-zone credential sends Authorization: Basic base64(client_id:client_secret)")
-    void row1() {
+    @DisplayName("a single-zone credential sends Authorization: Basic base64(client_id:client_secret)")
+    void aSingleZoneCredentialSendsAuthorizationBasicBase64ClientIdClientSecret() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond("POST", StubZone.TOKEN_PATH, 200, "{\"access_token\":\"t\",\"token_type\":\"Bearer\"}");
 
@@ -41,15 +40,15 @@ class ClientSecretConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: an empty client_id or client_secret is a configuration error at construction")
-    void row2() {
+    @DisplayName("an empty client_id or client_secret is a configuration error at construction")
+    void anEmptyClientIdOrClientSecretIsAConfigurationErrorAtConstruction() {
         assertThatThrownBy(() -> ClientSecret.of("", "s")).isInstanceOf(ConfigurationException.class);
         assertThatThrownBy(() -> ClientSecret.of("c", "")).isInstanceOf(ConfigurationException.class);
     }
 
     @Test
-    @DisplayName("row 3: a multi-zone credential uses the configured zone's Basic header")
-    void row3() {
+    @DisplayName("a multi-zone credential uses the configured zone's Basic header")
+    void aMultiZoneCredentialUsesTheConfiguredZoneSBasicHeader() {
         ClientSecret credential = multiZone();
 
         assertThat(credential.isMultiZone()).isTrue();
@@ -61,8 +60,8 @@ class ClientSecretConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: a multi-zone credential fails closed for an unconfigured zone, with no fallback")
-    void row4() {
+    @DisplayName("a multi-zone credential fails closed for an unconfigured zone, with no fallback")
+    void aMultiZoneCredentialFailsClosedForAnUnconfiguredZoneWithNoFallback() {
         ClientSecret credential = multiZone();
         URI other = URI.create("https://other.keycard.cloud");
 
@@ -74,8 +73,8 @@ class ClientSecretConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: no request is sent for an unconfigured zone")
-    void row4NoRequest() {
+    @DisplayName("no request is sent for an unconfigured zone")
+    void noRequestIsSentForAnUnconfiguredZone() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             ClientCredentialsClient client = ClientCredentialsClient.builder(zone.issuer())
                     .credential(multiZone())
@@ -87,16 +86,16 @@ class ClientSecretConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: an empty multi-zone map is a configuration error at construction")
-    void row5() {
+    @DisplayName("an empty multi-zone map is a configuration error at construction")
+    void anEmptyMultiZoneMapIsAConfigurationErrorAtConstruction() {
         assertThatThrownBy(() -> ClientSecret.perZone(Map.of())).isInstanceOf(ConfigurationException.class);
         assertThatThrownBy(() -> ClientSecret.perZone(Map.of(ACME, multiZone())))
                 .isInstanceOf(ConfigurationException.class);
     }
 
     @Test
-    @DisplayName("row 6: the prepared token-exchange request has the access-token type and no client credentials")
-    void row6() {
+    @DisplayName("the prepared token-exchange request has the access-token type and no client credentials")
+    void thePreparedTokenExchangeRequestHasTheAccessTokenTypeAndNoClientCredentials() {
         URI resource = URI.create("https://api.example.com");
         TokenExchangeRequest request = ClientSecret.of("my-client", "s3cret")
                 .prepareTokenExchangeRequest(TokenExchangeContext.of("subject-token", resource, ACME));
@@ -110,8 +109,8 @@ class ClientSecretConformanceTest {
     }
 
     @Test
-    @DisplayName("row 7: client authentication returns the zone's Basic header and no form fields")
-    void row7() {
+    @DisplayName("client authentication returns the zone's Basic header and no form fields")
+    void clientAuthenticationReturnsTheZoneSBasicHeaderAndNoFormFields() {
         ClientAuthentication single = ClientSecret.of("my-client", "s3cret").authenticate(ACME, TOKEN);
         ClientAuthentication zoned = multiZone().authenticate(ACME, TOKEN);
 
@@ -143,8 +142,8 @@ class ClientSecretConformanceTest {
     }
 
     @Test
-    @DisplayName("row 9: client authentication prints header and form names without values")
-    void row9() {
+    @DisplayName("client authentication prints header and form names without values")
+    void clientAuthenticationPrintsHeaderAndFormNamesWithoutValues() {
         ClientAuthentication auth = ClientSecret.of("my-client", "s3cret").authenticate(ACME, TOKEN);
         assertThat(auth.toString()).contains("Authorization").doesNotContain("s3cret", basic("my-client", "s3cret"));
         ClientAuthentication assertion = new ClientAuthentication(Map.of(), Map.of("client_assertion", "secret-jwt"));

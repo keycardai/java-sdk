@@ -30,15 +30,14 @@ import java.util.logging.Logger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** bearer-token-verification-middleware.md (spec-version 8). */
 class BearerTokenIntrospectionConformanceTest {
 
     private static final ClientSecret OWNER = ClientSecret.of("owner", "secret");
     private static final String OWNER_BASIC = BasicAuth.header("owner", "secret");
 
     @Test
-    @DisplayName("row 18: an active response lets the verified caller reach the handler")
-    void row18() {
+    @DisplayName("an active response lets the verified caller reach the handler")
+    void anActiveResponseLetsTheVerifiedCallerReachTheHandler() {
         try (StubZone zone = zone()) {
             String token = token(zone, AUDIENCE);
             Duration timeout = Duration.ofSeconds(3);
@@ -58,8 +57,8 @@ class BearerTokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 19: an inactive token receives an invalid_token challenge with applicable metadata")
-    void row19() {
+    @DisplayName("an inactive token receives an invalid_token challenge with applicable metadata")
+    void anInactiveTokenReceivesAnInvalidTokenChallengeWithApplicableMetadata() {
         try (StubZone zone = zone();
                 TestServer server = server(filter(zone))) {
             zone.respond("POST", PATH, 200, "{\"active\":false}");
@@ -68,8 +67,8 @@ class BearerTokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 20: transport, metadata, HTTP, OAuth and response failures return 503 without a challenge")
-    void row20() {
+    @DisplayName("transport, metadata, HTTP, OAuth and response failures return 503 without a challenge")
+    void transportMetadataHTTPOAuthAndResponseFailuresReturnWithoutAChallenge() {
         try (StubZone zone = zone();
                 TestServer server = server(filter(zone))) {
             String token = token(zone, AUDIENCE);
@@ -149,8 +148,8 @@ class BearerTokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 21: invalid local tokens and default or disabled introspection make no introspection call")
-    void row21() {
+    @DisplayName("invalid local tokens and default or disabled introspection make no introspection call")
+    void invalidLocalTokensAndDefaultOrDisabledIntrospectionMakeNoIntrospectionCall() {
         try (StubZone zone = zone();
                 TestServer enabled = server(filter(zone));
                 TestServer omitted =
@@ -166,8 +165,8 @@ class BearerTokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 22: the same token is introspected again and can become inactive")
-    void row22() {
+    @DisplayName("the same token is introspected again and can become inactive")
+    void theSameTokenIsIntrospectedAgainAndCanBecomeInactive() {
         try (StubZone zone = zone();
                 TestServer server = server(filter(zone))) {
             String token = token(zone, AUDIENCE);
@@ -182,8 +181,8 @@ class BearerTokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 23: missing, non-authenticating and unkeyed multi-zone credentials fail at construction")
-    void row23() {
+    @DisplayName("missing, non-authenticating and unkeyed multi-zone credentials fail at construction")
+    void missingNonAuthenticatingAndUnkeyedMultiZoneCredentialsFailAtConstruction() {
         try (StubZone a = zone();
                 StubZone b = zone()) {
             assertThatThrownBy(() -> RequireBearerAuthFilter.builder(verifier(a))
@@ -218,7 +217,7 @@ class BearerTokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12c: the AuthProvider JDK client option requires redirects to be disabled")
+    @DisplayName("the AuthProvider JDK client option requires redirects to be disabled")
     void authProviderRequiresRedirectsDisabled() {
         URI issuer = URI.create("https://zone.example");
         HttpClient noRedirects = HttpClient.newBuilder()
@@ -238,8 +237,8 @@ class BearerTokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 24: a missing zone credential fails closed and configured issuers use their own credentials")
-    void row24() {
+    @DisplayName("a missing zone credential fails closed and configured issuers use their own credentials")
+    void aMissingZoneCredentialFailsClosedAndConfiguredIssuersUseTheirOwnCredentials() {
         try (StubZone a = zone();
                 StubZone b = zone();
                 TestServer partial =
@@ -263,8 +262,8 @@ class BearerTokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 25: an active token that lacks a required scope receives insufficient_scope")
-    void row25() {
+    @DisplayName("an active token that lacks a required scope receives insufficient_scope")
+    void anActiveTokenThatLacksARequiredScopeReceivesInsufficientScope() {
         try (StubZone zone = zone();
                 TestServer server = server(filter(zone).requiredScopes("admin"))) {
             var response = request(server, token(zone, AUDIENCE));
@@ -276,8 +275,8 @@ class BearerTokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 25a: an inactive token that lacks a required scope receives invalid_token")
-    void row25a() {
+    @DisplayName("an inactive token that lacks a required scope receives invalid_token")
+    void anInactiveTokenThatLacksARequiredScopeReceivesInvalidToken() {
         try (StubZone zone = zone();
                 TestServer server = server(filter(zone).requiredScopes("admin"))) {
             zone.respond("POST", PATH, 200, "{\"active\":false}");
@@ -287,8 +286,8 @@ class BearerTokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("row 25b: introspection failure for a token that lacks a required scope yields an unchallenged 503")
-    void row25b() {
+    @DisplayName("introspection failure for a token that lacks a required scope yields an unchallenged 503")
+    void introspectionFailureForATokenThatLacksARequiredScopeYieldsAnUnchallenged() {
         try (StubZone zone = zone();
                 TestServer server = server(filter(zone).requiredScopes("admin"))) {
             zone.respond("POST", PATH, 500, "{}");
@@ -298,7 +297,7 @@ class BearerTokenIntrospectionConformanceTest {
     }
 
     @Test
-    @DisplayName("integration rows 3, 4 and 5 (stub zone): the resource owner sees active tokens only")
+    @DisplayName("the resource owner sees active tokens only")
     void resourceOwnerVisibility() {
         try (StubZone zone = zone();
                 TestServer server = server(filter(zone))) {

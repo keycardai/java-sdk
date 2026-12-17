@@ -38,11 +38,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * authorization-code-pkce.md (spec-version 6, client authentication from base spec-version 5),
- * Unit Tests table. Rows 19 and 22 run on begin and complete. Row 13 (the removed single-resource argument) has no Java counterpart: Java
- * never shipped that argument.
- */
 class AuthorizationCodePkceConformanceTest {
 
     private static final URI REDIRECT = URI.create("http://127.0.0.1:8765/callback");
@@ -50,8 +45,8 @@ class AuthorizationCodePkceConformanceTest {
             + "\"refresh_token\":\"rt-2\",\"id_token\":\"idt\",\"scope\":\"openid\"}";
 
     @Test
-    @DisplayName("row 1: a generated verifier is 43 to 128 unreserved characters")
-    void row1() {
+    @DisplayName("a generated verifier is 43 to 128 unreserved characters")
+    void aGeneratedVerifierIsToUnreservedCharacters() {
         for (int i = 0; i < 20; i++) {
             String verifier = Pkce.generate().codeVerifier();
             assertThat(verifier).hasSizeBetween(43, 128).matches("[A-Za-z0-9._~-]+");
@@ -61,8 +56,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: the S256 challenge is BASE64URL(SHA-256(verifier))")
-    void row2() throws Exception {
+    @DisplayName("the S256 challenge is BASE64URL(SHA-256(verifier))")
+    void s256ChallengeIsTheBase64UrlEncodedSha256DigestOfTheVerifier() throws Exception {
         String verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
         Pkce pkce = Pkce.s256(verifier);
 
@@ -77,8 +72,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: the authorize URL carries response_type, client_id, redirect_uri, the challenge and scope")
-    void row3() {
+    @DisplayName("the authorize URL carries response_type, client_id, redirect_uri, the challenge and scope")
+    void theAuthorizeURLCarriesResponseTypeClientIdRedirectUriTheChallengeAndScope() {
         Pkce pkce = Pkce.generate();
         URI url = AuthorizationCodeClient.buildAuthorizeUrl(
                 URI.create("https://acme.keycard.cloud/oauth/authorize"),
@@ -103,8 +98,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3a: preserve unrelated endpoint query parameters and replace SDK parameters")
-    void row3a() {
+    @DisplayName("preserve unrelated endpoint query parameters and replace SDK parameters")
+    void preserveUnrelatedEndpointQueryParametersAndReplaceSDKParameters() {
         URI url = AuthorizationCodeClient.buildAuthorizeUrl(
                 URI.create("https://as.example/authorize?tenant=acme&client_id=x&client%5Fid=y#step"),
                 "sdk-client",
@@ -122,8 +117,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3b: replace inherited resources with distinct SDK resources in order")
-    void row3b() {
+    @DisplayName("replace inherited resources with distinct SDK resources in order")
+    void replaceInheritedResourcesWithDistinctSDKResourcesInOrder() {
         URI endpoint = URI.create("https://as.example/authorize?resource=https://old");
         URI a = URI.create("a");
         URI b = URI.create("b");
@@ -139,8 +134,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 12: web-app begin sends one resource parameter per distinct value")
-    void row12() {
+    @DisplayName("web-app begin sends one resource parameter per distinct value")
+    void webAppBeginSendsOneResourceParameterPerDistinctValue() {
         try (StubZone zone = zone()) {
             URI ledger = URI.create("https://ledger.example");
             URI crm = URI.create("https://crm.example");
@@ -150,8 +145,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 4 and 5: a public client exchanges the code with client_id in the body and no Basic")
-    void rows4And5() {
+    @DisplayName("a public client exchanges the code with client_id in the body and no Basic")
+    void aPublicClientExchangesTheCodeWithClientIdInTheBodyAndNoBasic() {
         try (StubZone zone = zone()) {
             TokenResponse token = AuthorizationCodeClient.builder(zone.issuer())
                     .clientId("my-cli")
@@ -173,8 +168,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: a confidential client sends Basic and doesn't repeat client_id in the body")
-    void row6() {
+    @DisplayName("a confidential client sends Basic and doesn't repeat client_id in the body")
+    void aConfidentialClientSendsBasicAndDoesnTRepeatClientIdInTheBody() {
         try (StubZone zone = zone()) {
             AuthorizationCodeClient.builder(zone.issuer())
                     .clientId("web-app")
@@ -191,8 +186,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 7: an OAuth error response is a typed error carrying error and error_description")
-    void row7() {
+    @DisplayName("an OAuth error response is a typed error carrying error and error_description")
+    void anOAuthErrorResponseIsATypedErrorCarryingErrorAndErrorDescription() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond(
                     "POST",
@@ -212,8 +207,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 8 and 12: begin returns url, state, verifier and resources; one resource parameter each")
-    void rows8And12() {
+    @DisplayName("begin returns url, state, verifier and resources; one resource parameter each")
+    void beginReturnsUrlStateVerifierAndResourcesOneResourceParameterEach() {
         try (StubZone zone = zone()) {
             URI ledger = URI.create("https://ledger.example");
             URI crm = URI.create("https://crm.example");
@@ -235,8 +230,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 9 and 14: complete with a matching state exchanges the code and never sends resource")
-    void rows9And14() {
+    @DisplayName("complete with a matching state exchanges the code and never sends resource")
+    void completeWithAMatchingStateExchangesTheCodeAndNeverSendsResource() {
         try (StubZone zone = zone()) {
             AuthorizationCodeClient client = client(zone);
             WebAppFlow flow = client.begin(REDIRECT, List.of(), List.of(URI.create("https://ledger.example")));
@@ -254,8 +249,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 10: a wrong or missing state is rejected before any token request")
-    void row10() {
+    @DisplayName("a wrong or missing state is rejected before any token request")
+    void aWrongOrMissingStateIsRejectedBeforeAnyTokenRequest() {
         try (StubZone zone = zone()) {
             AuthorizationCodeClient client = client(zone);
             WebAppFlow flow = client.begin(REDIRECT, List.of(), List.of());
@@ -277,8 +272,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 11: error=access_denied in the callback is a typed error with no token request")
-    void row11() {
+    @DisplayName("error=access_denied in the callback is a typed error with no token request")
+    void errorAccessDeniedInTheCallbackIsATypedErrorWithNoTokenRequest() {
         try (StubZone zone = zone()) {
             AuthorizationCodeClient client = client(zone);
 
@@ -298,8 +293,8 @@ class AuthorizationCodePkceConformanceTest {
 
     @Test
     @DisplayName(
-            "row 15: a public refresh sends grant_type, refresh_token, client_id and each resource; invalid_grant is permanent, 5xx retryable")
-    void row15() {
+            "a public refresh sends grant_type, refresh_token, client_id and each resource; invalid_grant is permanent, 5xx retryable")
+    void aPublicRefreshSendsGrantTypeRefreshTokenClientIdAndEachResourceInvalidGrantIsPermanent5xxRetryable() {
         try (StubZone zone = zone()) {
             AuthorizationCodeClient client = client(zone);
             URI ledger = URI.create("https://ledger.example");
@@ -333,8 +328,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 16: a credential refresh sends its form fields and headers, never subject_token_type")
-    void row16() {
+    @DisplayName("a credential refresh sends its form fields and headers, never subject_token_type")
+    void aCredentialRefreshSendsItsFormFieldsAndHeadersNeverSubjectTokenType() {
         try (StubZone zone = zone()) {
             AuthorizationCodeClient.builder(zone.issuer())
                     .credential(WorkloadIdentity.builder(() -> "svid")
@@ -369,8 +364,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 17: a credential code exchange sends its form fields and headers, never subject_token_type")
-    void row17() {
+    @DisplayName("a credential code exchange sends its form fields and headers, never subject_token_type")
+    void aCredentialCodeExchangeSendsItsFormFieldsAndHeadersNeverSubjectTokenType() {
         try (StubZone zone = zone()) {
             AuthorizationCodeClient.builder(zone.issuer())
                     .credential(workload())
@@ -400,8 +395,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 18: credential with client_id or client_secret, or without client authentication, fails first")
-    void row18() {
+    @DisplayName("credential with client_id or client_secret, or without client authentication, fails first")
+    void credentialWithClientIdOrClientSecretOrWithoutClientAuthenticationFailsFirst() {
         try (StubZone zone = zone()) {
             assertThatThrownBy(() -> AuthorizationCodeClient.builder(zone.issuer())
                             .credential(workload())
@@ -423,8 +418,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("rows 19 and 22: begin sends the credential's client_id alone; complete adds the assertion")
-    void rows19And22() {
+    @DisplayName("begin sends the credential's client_id alone; complete adds the assertion")
+    void beginSendsTheCredentialSClientIdAloneCompleteAddsTheAssertion() {
         try (StubZone zone = zone()) {
             AuthorizationCodeClient client = AuthorizationCodeClient.builder(zone.issuer())
                     .credential(workload())
@@ -449,8 +444,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 20: a WebIdentity code exchange signs aud = the token endpoint, no Basic")
-    void row20(@TempDir Path dir) throws Exception {
+    @DisplayName("a WebIdentity code exchange signs aud = the token endpoint, no Basic")
+    void aWebIdentityCodeExchangeSignsAudTheTokenEndpointNoBasic(@TempDir Path dir) throws Exception {
         try (StubZone zone = zone()) {
             AuthorizationCodeClient.builder(zone.issuer())
                     .credential(WebIdentity.builder()
@@ -473,8 +468,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 21: a client authentication failure is returned as is, with no token request")
-    void row21() {
+    @DisplayName("a client authentication failure is returned as is, with no token request")
+    void aClientAuthenticationFailureIsReturnedAsIsWithNoTokenRequest() {
         WorkloadIdentityRuntimeException failure =
                 new WorkloadIdentityRuntimeException("token file gone", "file", null);
         try (StubZone zone = zone()) {
@@ -493,8 +488,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 34: a WorkloadIdentity without client_id is a configuration error before any request")
-    void row34() {
+    @DisplayName("a WorkloadIdentity without client_id is a configuration error before any request")
+    void aWorkloadIdentityWithoutClientIdIsAConfigurationErrorBeforeAnyRequest() {
         try (StubZone zone = zone()) {
             assertThatThrownBy(
                             () -> AuthorizationCodeClient.builder(zone.issuer()).credential(WorkloadIdentity.of(() -> {
@@ -508,8 +503,8 @@ class AuthorizationCodePkceConformanceTest {
 
     @Test
     @DisplayName(
-            "row 36: authorize sends caller scopes or preserves endpoint scope, and sign-in reports granted scopes")
-    void row36() {
+            "authorize sends caller scopes or preserves endpoint scope, and sign-in reports granted scopes")
+    void authorizeSendsCallerScopesOrPreservesEndpointScopeAndSignInReportsGrantedScopes() {
         record Request(List<String> scopes, String endpointQuery, List<String> expectedScope) {}
         for (Request request : List.of(
                 new Request(List.of("openid", "offline_access"), "", List.of("openid offline_access")),
@@ -567,8 +562,8 @@ class AuthorizationCodePkceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 37: refresh sends only explicit scopes and leaves omitted response scope unset")
-    void row37() {
+    @DisplayName("refresh sends only explicit scopes and leaves omitted response scope unset")
+    void refreshSendsOnlyExplicitScopesAndLeavesOmittedResponseScopeUnset() {
         try (StubZone zone = zone()) {
             AuthorizationCodeClient client = client(zone);
             zone.respond(

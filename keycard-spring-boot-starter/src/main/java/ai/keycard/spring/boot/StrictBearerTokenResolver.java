@@ -12,7 +12,7 @@ import org.springframework.security.oauth2.server.resource.web.DefaultBearerToke
 /**
  * Spring's bearer token resolver, except that an {@code Authorization: Bearer} header that isn't
  * exactly a scheme and one token is a 400 {@code invalid_request} (RFC 6750 §3.1) rather than a
- * 401, matching keycard-mcp and the FRAMEWORK-INTEGRATIONS bearer contract.
+ * 401, matching keycard-mcp.
  */
 final class StrictBearerTokenResolver implements BearerTokenResolver {
 

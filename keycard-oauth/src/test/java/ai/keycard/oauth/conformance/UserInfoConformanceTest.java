@@ -15,12 +15,11 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** userinfo.md, Unit Tests table. */
 class UserInfoConformanceTest {
 
     @Test
-    @DisplayName("rows 1 and 6: claims are returned with sub, unknown claims preserved, sent as a Bearer GET")
-    void rows1And6() {
+    @DisplayName("claims are returned with sub, unknown claims preserved, sent as a Bearer GET")
+    void claimsAreReturnedWithSubUnknownClaimsPreservedSentAsABearerGET() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond(
                     "GET",
@@ -42,8 +41,8 @@ class UserInfoConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: a response without sub is a protocol error")
-    void row2() {
+    @DisplayName("a response without sub is a protocol error")
+    void aResponseWithoutSubIsAProtocolError() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             for (String body : List.of("{\"email\":\"a@example.com\"}", "not json")) {
                 zone.respond("GET", StubZone.USERINFO_PATH, 200, body);
@@ -57,8 +56,8 @@ class UserInfoConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: a 401 with an invalid_token challenge is a typed invalid_token error")
-    void row3() {
+    @DisplayName("a 401 with an invalid_token challenge is a typed invalid_token error")
+    void aWithAnInvalidTokenChallengeIsATypedInvalidTokenError() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond(
                     "GET",
@@ -79,8 +78,8 @@ class UserInfoConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: metadata without userinfo_endpoint is a configuration error with no request")
-    void row4() {
+    @DisplayName("metadata without userinfo_endpoint is a configuration error with no request")
+    void metadataWithoutUserinfoEndpointIsAConfigurationErrorWithNoRequest() {
         try (StubZone zone = StubZone.start()) {
             zone.respond("GET", StubZone.DISCOVERY_PATH, 200, "{\"issuer\":\"" + zone.issuer() + "\"}");
 
@@ -92,8 +91,8 @@ class UserInfoConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: an application/jwt response is a protocol error naming the content type")
-    void row5() {
+    @DisplayName("an application/jwt response is a protocol error naming the content type")
+    void anApplicationJwtResponseIsAProtocolErrorNamingTheContentType() {
         try (StubZone zone = StubZone.start().serveDiscovery()) {
             zone.respond(
                     "GET",

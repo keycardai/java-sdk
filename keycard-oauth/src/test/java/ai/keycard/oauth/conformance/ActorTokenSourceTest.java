@@ -16,7 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * The actor-source surface proposed for token-exchange.md under SDK-49: an {@code
+ * Actor tokens in token exchange (SDK-49): an {@code
  * IdentityTokenSource} on the client supplies {@code actor_token} on every exchange. Not yet a
  * spec table; these rows become one when the proposal lands.
  */

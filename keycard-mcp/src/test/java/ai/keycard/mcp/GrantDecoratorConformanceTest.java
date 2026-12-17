@@ -26,15 +26,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** grant-decorator.md, Unit Tests table, plus the Java filter's own edges. */
 class GrantDecoratorConformanceTest {
 
     private static final String A = "https://a.test";
     private static final String B = "https://b.test";
 
     @Test
-    @DisplayName("row 1: two successful exchanges expose a token per resource with no errors")
-    void row1() {
+    @DisplayName("two successful exchanges expose a token per resource with no errors")
+    void twoSuccessfulExchangesExposeATokenPerResourceWithNoErrors() {
         Probe probe = new Probe();
         try (StubZone zone = zone()) {
             AuthProvider provider = provider(zone);
@@ -52,8 +51,8 @@ class GrantDecoratorConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: a failing resource records an error while the handler still runs")
-    void row2() {
+    @DisplayName("a failing resource records an error while the handler still runs")
+    void aFailingResourceRecordsAnErrorWhileTheHandlerStillRuns() {
         Probe probe = new Probe();
         try (StubZone zone = zone()) {
             zone.respondWith(
@@ -78,8 +77,8 @@ class GrantDecoratorConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: an unauthenticated request is rejected 401 fail-fast and the handler does not run")
-    void row3() {
+    @DisplayName("an unauthenticated request is rejected 401 fail-fast and the handler does not run")
+    void anUnauthenticatedRequestIsRejectedFailFastAndTheHandlerDoesNotRun() {
         Probe probe = new Probe();
         try (StubZone zone = zone()) {
             AuthProvider provider = provider(zone);
@@ -100,8 +99,8 @@ class GrantDecoratorConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: a user identifier turns the exchange into a substitute-user impersonation")
-    void row4() {
+    @DisplayName("a user identifier turns the exchange into a substitute-user impersonation")
+    void aUserIdentifierTurnsTheExchangeIntoASubstituteUserImpersonation() {
         Probe probe = new Probe();
         try (StubZone zone = zone()) {
             AuthProvider provider = provider(zone);
@@ -122,8 +121,8 @@ class GrantDecoratorConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5: stacked grants union their resources into one merged AccessContext")
-    void row5() {
+    @DisplayName("stacked grants union their resources into one merged AccessContext")
+    void stackedGrantsUnionTheirResourcesIntoOneMergedAccessContext() {
         Probe probe = new Probe();
         try (StubZone zone = zone()) {
             AuthProvider provider = provider(zone);

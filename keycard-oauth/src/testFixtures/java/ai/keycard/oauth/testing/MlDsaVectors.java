@@ -20,7 +20,6 @@ import java.util.Objects;
 /** Shared ML-DSA bearer token and JWKS fixtures. */
 public final class MlDsaVectors {
 
-    // keycard-sdk-spec#180, specs/jwt-jwks/vectors/ml-dsa.json.
     private static final Map<String, Object> VECTORS = load();
     /** Trusted issuer in the vectors. */
     public static final URI ISSUER = URI.create((String) VECTORS.get("trusted_issuer"));

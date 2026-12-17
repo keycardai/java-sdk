@@ -51,7 +51,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** token-revocation.md (spec-version 1), Unit Tests table. */
 class TokenRevocationConformanceTest {
 
     // A nonstandard path makes derivation from the issuer fail.
@@ -64,8 +63,8 @@ class TokenRevocationConformanceTest {
     Path keyDirectory;
 
     @Test
-    @DisplayName("row 1: a public client sends its id, token and default hint to the discovered endpoint")
-    void row1() {
+    @DisplayName("a public client sends its id, token and default hint to the discovered endpoint")
+    void aPublicClientSendsItsIdTokenAndDefaultHintToTheDiscoveredEndpoint() {
         try (StubZone zone = zone()) {
             String token = "opaque token+%&=";
             publicClient(zone).revokeToken(token);
@@ -86,8 +85,8 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 2: a client id and secret use HTTP Basic")
-    void row2() {
+    @DisplayName("a client id and secret use HTTP Basic")
+    void aClientIdAndSecretUseHTTPBasic() {
         try (StubZone zone = zone()) {
             builder(zone)
                     .clientId("client:id")
@@ -102,8 +101,8 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 3: a private-key JWT credential sends the zone issuer as the sole audience")
-    void row3() throws Exception {
+    @DisplayName("a private-key JWT credential sends the zone issuer as the sole audience")
+    void aPrivateKeyJWTCredentialSendsTheZoneIssuerAsTheSoleAudience() throws Exception {
         try (StubZone zone = zone()) {
             WebIdentity identity = WebIdentity.builder()
                     .clientId(CLIENT_ID)
@@ -129,8 +128,8 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 4: an explicit hint is sent unchanged")
-    void row4() {
+    @DisplayName("an explicit hint is sent unchanged")
+    void anExplicitHintIsSentUnchanged() {
         try (StubZone zone = zone()) {
             publicClient(zone).revokeToken("token", "custom+token hint");
 
@@ -141,8 +140,8 @@ class TokenRevocationConformanceTest {
 
     @ParameterizedTest
     @CsvSource({"known,''", "unknown,''", "expired,''", "invalid,''", "already-revoked,''", "known,not JSON"})
-    @DisplayName("row 5: HTTP 200 succeeds without parsing a response body")
-    void row5(String token, String body) {
+    @DisplayName("HTTP 200 succeeds without parsing a response body")
+    void httpSucceedsWithoutParsingAResponseBody(String token, String body) {
         try (StubZone zone = zone()) {
             zone.respond("POST", REVOKE_PATH, new StubResponse(200, Map.of(), body));
 
@@ -153,8 +152,8 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 5a: HTTP 204 fails")
-    void row5a() {
+    @DisplayName("HTTP 204 fails")
+    void httpFails() {
         try (StubZone zone = zone()) {
             zone.respond("POST", REVOKE_PATH, new StubResponse(204, Map.of(), ""));
 
@@ -167,8 +166,8 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6: missing revocation endpoint fails without a fallback request")
-    void row6() {
+    @DisplayName("missing revocation endpoint fails without a fallback request")
+    void missingRevocationEndpointFailsWithoutAFallbackRequest() {
         try (StubZone zone = StubZone.start()) {
             serveMetadataWithoutRevocation(zone);
             assertThatThrownBy(() -> publicClient(zone).revokeToken("token"))
@@ -188,8 +187,8 @@ class TokenRevocationConformanceTest {
         "429,invalid_client,true",
         "503,invalid_client,true"
     })
-    @DisplayName("row 7: OAuth errors preserve status, code and description and follow base retryability")
-    void row7(int status, String code, boolean retryable) {
+    @DisplayName("OAuth errors preserve status, code and description and follow base retryability")
+    void oauthErrorsPreserveStatusCodeAndDescriptionAndFollowBaseRetryability(int status, String code, boolean retryable) {
         try (StubZone zone = zone()) {
             zone.respond("POST", REVOKE_PATH, status, errorBody(code, "server explanation"));
 
@@ -199,8 +198,8 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 8: a transport failure or 5xx is retryable without an automatic retry")
-    void row8() {
+    @DisplayName("a transport failure or 5xx is retryable without an automatic retry")
+    void aTransportFailureOrXxIsRetryableWithoutAnAutomaticRetry() {
         try (StubZone zone = zone()) {
             zone.respond("POST", REVOKE_PATH, new StubResponse(503, Map.of(), "unavailable"));
             TokenRevocationClient client = publicClient(zone);
@@ -238,8 +237,8 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 9: conflicting or unsupported authentication fails before any request")
-    void row9() {
+    @DisplayName("conflicting or unsupported authentication fails before any request")
+    void conflictingOrUnsupportedAuthenticationFailsBeforeAnyRequest() {
         try (StubZone zone = zone()) {
             Credential credential = ClientSecret.of(CLIENT_ID, "test-secret");
             assertThatThrownBy(() -> builder(zone)
@@ -264,8 +263,8 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 10: pre-discovered metadata bypasses discovery")
-    void row10() {
+    @DisplayName("pre-discovered metadata bypasses discovery")
+    void preDiscoveredMetadataBypassesDiscovery() {
         try (StubZone zone = zone()) {
             TokenRevocationClient.builder(metadata(REVOCATION_ENDPOINT))
                     .clientId(CLIENT_ID)
@@ -278,8 +277,8 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 11: a missing or empty token fails before any request")
-    void row11() {
+    @DisplayName("a missing or empty token fails before any request")
+    void aMissingOrEmptyTokenFailsBeforeAnyRequest() {
         try (StubZone zone = zone()) {
             TokenRevocationClient client = publicClient(zone);
 
@@ -294,8 +293,8 @@ class TokenRevocationConformanceTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"invalid_grant", "unsupported_token_type"})
-    @DisplayName("row 12: invalid_grant and unsupported_token_type are retryable per base")
-    void row12(String code) {
+    @DisplayName("invalid_grant and unsupported_token_type are retryable per base")
+    void invalidGrantAndUnsupportedTokenTypeAreRetryablePerBase(String code) {
         try (StubZone zone = zone()) {
             zone.respond("POST", REVOKE_PATH, 400, errorBody(code, "denied"));
 
@@ -304,8 +303,8 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 13: HTTP 400 for an exchanged access token preserves unsupported_token_type")
-    void row13() throws JOSEException {
+    @DisplayName("HTTP 400 for an exchanged access token preserves unsupported_token_type")
+    void httpForAnExchangedAccessTokenPreservesUnsupportedTokenType() throws JOSEException {
         try (StubZone zone = zone()) {
             JWTClaimsSet claims = new JWTClaimsSet.Builder()
                     .issuer(ISSUER.toString())
@@ -317,8 +316,8 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 14: HTTP 400 for an access token without a session preserves unsupported_token_type")
-    void row14() throws JOSEException {
+    @DisplayName("HTTP 400 for an access token without a session preserves unsupported_token_type")
+    void httpForAnAccessTokenWithoutASessionPreservesUnsupportedTokenType() throws JOSEException {
         try (StubZone zone = zone()) {
             JWTClaimsSet claims =
                     new JWTClaimsSet.Builder().issuer(ISSUER.toString()).build();
@@ -328,8 +327,8 @@ class TokenRevocationConformanceTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"at+jwt", "vnd.kc.rt+jwt"})
-    @DisplayName("row 15: HTTP 400 for a recognized token from another issuer preserves unsupported_token_type")
-    void row15(String type) throws JOSEException {
+    @DisplayName("HTTP 400 for a recognized token from another issuer preserves unsupported_token_type")
+    void httpForARecognizedTokenFromAnotherIssuerPreservesUnsupportedTokenType(String type) throws JOSEException {
         try (StubZone zone = zone()) {
             JWTClaimsSet claims = new JWTClaimsSet.Builder()
                     .issuer("https://other.example")
@@ -411,7 +410,7 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6b: revocation rejects non-loopback HTTP endpoints in discovered and supplied metadata")
+    @DisplayName("revocation rejects non-loopback HTTP endpoints in discovered and supplied metadata")
     void rejectsCleartextRevocationEndpoint() {
         try (StubZone zone = StubZone.start()) {
             URI insecureEndpoint = URI.create("http://zone.example" + REVOKE_PATH);
@@ -431,7 +430,7 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6a: revocation rejects a non-loopback HTTP issuer before making requests")
+    @DisplayName("revocation rejects a non-loopback HTTP issuer before making requests")
     void rejectsCleartextIssuer() {
         URI issuer = URI.create("http://zone.example");
         assertThatThrownBy(() -> TokenRevocationClient.builder(issuer))
@@ -443,7 +442,7 @@ class TokenRevocationConformanceTest {
     }
 
     @Test
-    @DisplayName("row 6c: revocation sends requests to HTTP loopback issuers and endpoints")
+    @DisplayName("revocation sends requests to HTTP loopback issuers and endpoints")
     void revokesOnLoopback() {
         try (StubZone zone = StubZone.start()) {
             zone.respond("POST", REVOKE_PATH, 200, "");
