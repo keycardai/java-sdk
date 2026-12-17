@@ -164,6 +164,7 @@ public final class AgentTokenSource implements ResourceTokenSource {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("Content-Type", "application/json");
         headers.put("Connect-Protocol-Version", "1");
+        headers.put("Accept-Encoding", "identity");
         if (!org.isEmpty()) {
             headers.put("Keycard-Org", org);
         }
@@ -175,14 +176,18 @@ public final class AgentTokenSource implements ResourceTokenSource {
 
         TransportResponse response;
         try {
-            response = sender.sendWithLimit(request, KeycardHttpTransport.MAX_RESPONSE_BODY_BYTES);
+            response = sender.sendWithLimit(
+                    request, KeycardHttpTransport.MAX_RESPONSE_BODY_BYTES, AgentTokenSource::requireIdentityEncoding);
         } catch (NetworkException e) {
             if (Thread.interrupted() || e.getCause() instanceof InterruptedException) {
                 InterruptedException interrupted = new InterruptedException("keycard agent: request was interrupted");
                 interrupted.initCause(e);
                 throw interrupted;
             }
-            throw new NetworkException(resolved.unreachable(), e);
+            String failure = e instanceof AgentSocketTransport.ConnectFailure
+                    ? resolved.unreachable()
+                    : "keycard agent: request to socket " + resolved.path() + " (" + resolved.selection() + ") failed";
+            throw new NetworkException(failure + ": " + e.getMessage(), e);
         } catch (ResponseBodyTooLargeException e) {
             if (e.status() >= 200 && e.status() <= 299) {
                 throw new AgentResponseException("IssueToken response is over 1 MiB", e);
@@ -204,7 +209,7 @@ public final class AgentTokenSource implements ResourceTokenSource {
         }
         try {
             Map<String, Object> error = JSONObjectUtils.parse(body);
-            if (error.get("code") instanceof String code && !code.isEmpty()) {
+            if (error != null && error.get("code") instanceof String code && !code.isEmpty()) {
                 String message = error.get("message") instanceof String text ? text : "";
                 return new AgentException(code, message);
             }
@@ -217,11 +222,15 @@ public final class AgentTokenSource implements ResourceTokenSource {
                 body);
     }
 
-    private static TokenResponse tokenFrom(TransportResponse response, Instant now) {
-        String encoding = response.header("Content-Encoding");
-        if (encoding != null && !encoding.equalsIgnoreCase("identity")) {
+    private static void requireIdentityEncoding(TransportResponse response) {
+        if (response.status() == 200
+                && response.headers().getOrDefault("content-encoding", List.of()).stream()
+                        .anyMatch(encoding -> !encoding.equalsIgnoreCase("identity"))) {
             throw new AgentResponseException("IssueToken response has a content encoding the SDK does not decode");
         }
+    }
+
+    private static TokenResponse tokenFrom(TransportResponse response, Instant now) {
         if (response.body().getBytes(StandardCharsets.UTF_8).length > KeycardHttpTransport.MAX_RESPONSE_BODY_BYTES) {
             throw new AgentResponseException("IssueToken response is over 1 MiB");
         }
@@ -232,17 +241,17 @@ public final class AgentTokenSource implements ResourceTokenSource {
             throw new AgentResponseException("IssueToken response is not a JSON object", e);
         }
 
+        if (document == null) {
+            throw new AgentResponseException("IssueToken response is not a JSON object");
+        }
         if (!(document.get("token") instanceof String token) || token.isEmpty()) {
             throw new AgentResponseException("IssueToken response has no token");
         }
         if (hasControlCharacter(token)) {
             throw new AgentResponseException("IssueToken response token contains a control character");
         }
-        // An escaped lone surrogate decodes to a String that is not well-formed UTF-16, which no
-        // header can carry unchanged. U+FFFD is what a decoder writes in place of invalid UTF-8; a
-        // bearer token is ASCII (RFC 6750), so refusing it loses no real token.
-        if (!isWellFormed(token) || token.indexOf('�') >= 0) {
-            throw new AgentResponseException("IssueToken response token is not valid UTF-8");
+        if (token.chars().anyMatch(c -> c > 0xff)) {
+            throw new AgentResponseException("IssueToken response token contains a character above U+00FF");
         }
 
         Duration expiresIn = null;
@@ -380,16 +389,19 @@ public final class AgentTokenSource implements ResourceTokenSource {
 
     private record ResolvedSocket(Path path, Rule rule) {
 
-        String unreachable() {
+        String selection() {
             return switch (rule) {
-                case OPTION -> "keycard agent: cannot reach socket " + path + " (set on the builder)";
-                case ENVIRONMENT ->
-                    "keycard agent: cannot reach socket " + path + " (named by " + SOCKET_VARIABLE + ")";
-                case DEFAULT ->
-                    "keycard agent: cannot reach socket " + path
-                            + " (the keycard agent daemon's default socket; start the daemon with `keycard agent start`,"
-                            + " or run this application under `keycard run`)";
+                case OPTION -> "set on the builder";
+                case ENVIRONMENT -> "named by " + SOCKET_VARIABLE;
+                case DEFAULT -> "the keycard agent daemon's default socket";
             };
+        }
+
+        String unreachable() {
+            String hint = rule == Rule.DEFAULT
+                    ? "; start the daemon with `keycard agent start`, or run this application under `keycard run`"
+                    : "";
+            return "keycard agent: cannot reach socket " + path + " (" + selection() + hint + ")";
         }
     }
 
@@ -505,13 +517,15 @@ public final class AgentTokenSource implements ResourceTokenSource {
          * Replaces the connection to the agent, mainly for tests. The default dials the socket
          * each call resolves; a replacement receives every request whatever the socket, and
          * reaching the agent is up to it. Requests carry no meaningful timeout, since one can wait
-         * on a human.
+         * on a human. The replacement must not follow redirects.
          *
          * @param transport the transport
          * @return this builder
+         * @throws ConfigurationException if the transport follows redirects
          */
         public Builder transport(KeycardHttpTransport transport) {
-            this.transport = Objects.requireNonNull(transport, "transport");
+            Objects.requireNonNull(transport, "transport").requireRedirectsDisabled();
+            this.transport = transport;
             return this;
         }
 

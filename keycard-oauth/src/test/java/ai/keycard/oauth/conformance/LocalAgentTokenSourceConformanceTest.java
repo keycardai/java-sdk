@@ -23,7 +23,6 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -136,7 +135,8 @@ class LocalAgentTokenSourceConformanceTest {
         assertThat(request.uri().getPath()).isEqualTo("/keycard.agent.v1.AgentService/IssueToken");
         assertThat(request.headers())
                 .containsEntry("Content-Type", "application/json")
-                .containsEntry("Connect-Protocol-Version", "1");
+                .containsEntry("Connect-Protocol-Version", "1")
+                .containsEntry("Accept-Encoding", "identity");
         assertThat(body(request))
                 .containsEntry("resource", RESOURCE)
                 .containsEntry("scopes", List.of("read", "write"))
@@ -447,20 +447,22 @@ class LocalAgentTokenSourceConformanceTest {
     }
 
     @Test
-    @DisplayName("row 31: a non-200 response with a non-JSON body is an HTTP error")
+    @DisplayName("row 31: a non-200 response without a Connect error object is an HTTP error")
     void row31() {
-        assertThatThrownBy(() -> over(new Recorder(502, "<html>bad gateway</html>"))
-                        .build()
-                        .resourceToken(RESOURCE))
-                .isInstanceOf(HttpStatusException.class)
-                .isNotInstanceOf(AgentException.class)
-                .satisfies(e -> assertThat(((HttpStatusException) e).status()).isEqualTo(502));
+        for (String body : List.of("<html>bad gateway</html>", "null")) {
+            assertThatThrownBy(() -> over(new Recorder(502, body)).build().resourceToken(RESOURCE))
+                    .as(body)
+                    .isInstanceOf(HttpStatusException.class)
+                    .isNotInstanceOf(AgentException.class)
+                    .satisfies(
+                            e -> assertThat(((HttpStatusException) e).status()).isEqualTo(502));
+        }
     }
 
     @Test
-    @DisplayName("row 32: an empty token, a missing token, or a non-JSON 200 body is an agent response error")
+    @DisplayName("row 32: a 200 body without a token is an agent response error")
     void row32() {
-        for (String body : List.of("{\"token\": \"\"}", "{}", "not json")) {
+        for (String body : List.of("{\"token\": \"\"}", "{}", "not json", "null")) {
             assertThatThrownBy(() -> over(Recorder.token(body)).build().resourceToken(RESOURCE))
                     .as(body)
                     .isInstanceOf(AgentResponseException.class);
@@ -624,6 +626,21 @@ class LocalAgentTokenSourceConformanceTest {
     }
 
     @Test
+    @DisplayName("a 200 response with non-identity content encoding is refused before decoding")
+    void contentEncoding() throws Exception {
+        try (FakeAgent agent = new FakeAgent(dir.resolve("a.sock"))) {
+            agent.replyRaw("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 1\r\n\r\n"
+                    .getBytes(StandardCharsets.UTF_8));
+            assertThatThrownBy(() -> AgentTokenSource.builder()
+                            .socket(agent.socket())
+                            .build()
+                            .resourceToken(RESOURCE))
+                    .isInstanceOf(AgentResponseException.class)
+                    .hasMessageContaining("content encoding");
+        }
+    }
+
+    @Test
     @DisplayName("row 44: a token that is not valid UTF-8 is an agent response error")
     void row44() throws Exception {
         try (FakeAgent agent = new FakeAgent(dir.resolve("a.sock"))) {
@@ -641,11 +658,23 @@ class LocalAgentTokenSourceConformanceTest {
                             .resourceToken(RESOURCE))
                     .isInstanceOf(AgentResponseException.class);
         }
-        // An escaped lone surrogate is how invalid UTF-8 reaches a transport that hands back a String.
         assertThatThrownBy(() -> over(Recorder.token("{\"token\": \"a\\udc80b\"}"))
                         .build()
                         .resourceToken(RESOURCE))
                 .isInstanceOf(AgentResponseException.class);
+    }
+
+    @Test
+    @DisplayName("a token with a character above U+00FF cannot be minted")
+    void tokenOutsideHeaderRange() {
+        for (String character : List.of("\\u0100", "\\ufffd")) {
+            assertThatThrownBy(() -> over(Recorder.token("{\"token\": \"a" + character + "b\"}"))
+                            .build()
+                            .resourceToken(RESOURCE))
+                    .as(character)
+                    .isInstanceOf(AgentResponseException.class)
+                    .hasMessageContaining("above U+00FF");
+        }
     }
 
     @Test
@@ -778,6 +807,7 @@ class LocalAgentTokenSourceConformanceTest {
                     .send(get(origin(resource) + "/start", Map.of()));
 
             assertThat(response.status()).isEqualTo(302);
+            assertThat(response.header("Location")).isEqualTo(origin(elsewhere) + "/x");
             assertThat(seen).containsExactly("/start Bearer tok");
             assertThat(other).isEmpty();
         } finally {
@@ -812,20 +842,54 @@ class LocalAgentTokenSourceConformanceTest {
             "row 53: wrapping a client that follows redirects is a configuration error, before the source is called")
     void row53() {
         StubSource source = new StubSource();
-        KeycardHttpTransport following = KeycardHttpTransport.of(HttpClient.newBuilder()
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .build());
-
         assertThatThrownBy(() -> ResourceTransport.builder()
                         .source(source)
                         .resource(RESOURCE)
-                        .transport(following)
+                        .transport(redirectFollowingTransport())
                         .build())
                 .isInstanceOf(ConfigurationException.class);
         assertThat(source.calls).hasValue(0);
     }
 
     // Java's idiom rows in Divergences & parity.
+
+    @Test
+    @DisplayName("an agent transport that follows redirects is refused")
+    void agentTransportFollowingRedirects() {
+        assertThatThrownBy(() -> AgentTokenSource.builder().transport(redirectFollowingTransport()))
+                .isInstanceOf(ConfigurationException.class)
+                .hasMessage("transport follows redirects");
+    }
+
+    private static KeycardHttpTransport redirectFollowingTransport() {
+        return new KeycardHttpTransport() {
+            @Override
+            public TransportResponse send(TransportRequest request) {
+                throw new AssertionError("redirect-following transport must not send requests");
+            }
+
+            @Override
+            public void requireRedirectsDisabled() {
+                throw new ConfigurationException("transport follows redirects");
+            }
+        };
+    }
+
+    @Test
+    @DisplayName("a truncated response from the default socket reports the failure without a startup hint")
+    void truncatedResponse() throws Exception {
+        Path socket = dir.resolve("agent.sock");
+        try (FakeAgent agent = new FakeAgent(socket)) {
+            agent.replyRaw("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nx".getBytes(StandardCharsets.UTF_8));
+
+            assertThat(mintFailure(Map.of("KEYCARD_AGENT_DIR", dir.toString())))
+                    .isInstanceOf(NetworkException.class)
+                    .hasMessageContaining("request to socket " + socket)
+                    .hasMessageContaining("the keycard agent daemon's default socket")
+                    .hasMessageContaining("connection closed before the response body ended")
+                    .hasMessageNotContaining("keycard agent start");
+        }
+    }
 
     @Test
     @DisplayName("an interrupt while waiting on the agent throws InterruptedException, caused by the NetworkException")

@@ -1,5 +1,6 @@
 package ai.keycard.oauth;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Sends one HTTP/1.1 request over the Keycard agent's Unix socket, one request per connection.
@@ -59,14 +61,35 @@ final class AgentSocketTransport implements KeycardHttpTransport {
 
     @Override
     public TransportResponse sendWithLimit(TransportRequest request, int maxResponseBodyBytes) {
+        return sendWithLimit(request, maxResponseBodyBytes, response -> {});
+    }
+
+    @Override
+    public TransportResponse sendWithLimit(
+            TransportRequest request, int maxResponseBodyBytes, Consumer<TransportResponse> inspectResponse) {
+        boolean connected = false;
         try (SocketChannel channel = SocketChannel.open(StandardProtocolFamily.UNIX)) {
             channel.connect(UnixDomainSocketAddress.of(socket));
+            connected = true;
             write(channel, request);
-            return read(Channels.newInputStream(channel), maxResponseBodyBytes);
+            return read(
+                    new BufferedInputStream(Channels.newInputStream(channel)), maxResponseBodyBytes, inspectResponse);
         } catch (ClosedByInterruptException e) {
             throw new NetworkException("request to socket " + socket + " was interrupted", e);
         } catch (IOException e) {
-            throw new NetworkException("request to socket " + socket + " failed: " + e.getMessage(), e);
+            if (!connected) {
+                throw new ConnectFailure(e);
+            }
+            throw new NetworkException(e.getMessage(), e);
+        }
+    }
+
+    static final class ConnectFailure extends NetworkException {
+
+        private static final long serialVersionUID = 1L;
+
+        ConnectFailure(IOException cause) {
+            super(cause.getMessage(), cause);
         }
     }
 
@@ -107,7 +130,8 @@ final class AgentSocketTransport implements KeycardHttpTransport {
         }
     }
 
-    private static TransportResponse read(InputStream in, int maxResponseBodyBytes) throws IOException {
+    private static TransportResponse read(
+            InputStream in, int maxResponseBodyBytes, Consumer<TransportResponse> inspectResponse) throws IOException {
         int status;
         Map<String, List<String>> headers;
         do {
@@ -118,6 +142,7 @@ final class AgentSocketTransport implements KeycardHttpTransport {
             // other than it are interim responses to skip.
         } while (status >= 100 && status < 200 && status != 101);
 
+        inspectResponse.accept(new TransportResponse(status, headers, ""));
         boolean success = status >= 200 && status <= 299;
         int limit = success ? maxResponseBodyBytes : MAX_ERROR_BODY_BYTES;
         byte[] body = readBody(in, headers, limit, success, status);
