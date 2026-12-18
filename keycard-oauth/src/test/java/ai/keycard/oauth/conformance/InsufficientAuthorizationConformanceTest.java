@@ -10,6 +10,7 @@ import ai.keycard.oauth.testing.StubZone;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import java.net.URI;
 import java.util.Map;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -25,6 +26,16 @@ class InsufficientAuthorizationConformanceTest {
         "11, 400, access_denied, '', false, false"
     })
     void rows8To11(int row, int status, String errorCode, String description, boolean matches, boolean retryable) {
+        assertClassification(status, errorCode, description, matches, retryable);
+    }
+
+    @Test
+    void nonstandardStatusIsRetryable() {
+        assertClassification(600, "insufficient_authorization", "", false, true);
+    }
+
+    private void assertClassification(
+            int status, String errorCode, String description, boolean matches, boolean retryable) {
         URI resource = URI.create("https://api.example.com");
         String uri = "https://auth.example.com/error";
         String body = JSONObjectUtils.toJSONString(
