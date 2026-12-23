@@ -1,3 +1,6 @@
+## v0.19.1 (2026-12-23)
+- fix(spring): upgrade Spring Boot to 4.1.3 (#92)
+
 ## v0.19.0 (2026-12-17)
 - feat(oauth): add AgentTokenSource and ResourceTransport (SDK-98) (#68)
 
