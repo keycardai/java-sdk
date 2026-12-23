@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.1.2"))
+    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.1.3"))
     implementation(platform("org.springframework.ai:spring-ai-bom:2.0.2"))
     // Spring AI 2.0's WebMVC MCP server, behind Keycard's starter on Spring Security.
     implementation("org.springframework.ai:spring-ai-starter-mcp-server-webmvc")
