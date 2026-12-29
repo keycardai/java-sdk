@@ -101,6 +101,15 @@ public class OAuthErrorException extends HttpStatusException {
     }
 
     /**
+     * Reports whether the server denied authorization without a transient HTTP status.
+     *
+     * @return {@code true} for {@code insufficient_authorization} unless the status is 429 or at least 500
+     */
+    public boolean isInsufficientAuthorization() {
+        return OAuthErrorCodes.INSUFFICIENT_AUTHORIZATION.equals(error) && !isRetryableStatus(status());
+    }
+
+    /**
      * The OAuth {@code error_description}.
      *
      * @return the description, or {@code null} when the server sent none
