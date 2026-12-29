@@ -62,18 +62,6 @@ public class OAuthErrorException extends HttpStatusException {
         this(message, status, body, error, errorDescription, errorUri, reason, !OAuthErrorCodes.isPermanent(error));
     }
 
-    /** Creates the exception with a classification an operation overrides locally. */
-    OAuthErrorException(
-            String message,
-            int status,
-            String body,
-            String error,
-            @Nullable String errorDescription,
-            @Nullable String errorUri,
-            boolean retryable) {
-        this(message, status, body, error, errorDescription, errorUri, null, retryable);
-    }
-
     /** Creates the exception with a reason and an operation-specific classification. */
     OAuthErrorException(
             String message,
